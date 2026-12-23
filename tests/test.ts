@@ -93,3 +93,13 @@ test('the editor stays below the header on narrow screens', async ({ page }) => 
 		expect(editor!.y).toBeGreaterThanOrEqual(header!.y + header!.height);
 	}
 });
+
+test('the editor fits on phone screens', async ({ page }) => {
+	await page.goto('/');
+	for (const width of [320, 375, 430]) {
+		await page.setViewportSize({ width, height: 844 });
+		const editor = await page.locator('.editor').boundingBox();
+		expect(editor!.x).toBeGreaterThanOrEqual(0);
+		expect(editor!.x + editor!.width).toBeLessThanOrEqual(width);
+	}
+});

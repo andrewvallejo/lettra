@@ -81,7 +81,7 @@
 		justify-content: center;
 		align-items: center;
 		width: 66rem;
-		min-width: 25rem;
+		min-width: min(25rem, 100%);
 		height: clamp(13rem, 94%, 50rem);
 		border: 20px solid #e5e5e5;
 		border-radius: 7px;
