@@ -107,22 +107,10 @@
 			box-decoration-break: clone;
 		}
 
-		:global(.settling) {
-			animation: settle 900ms ease-out;
-		}
-
 		/* An old value that a swap didn't reach */
 		:global(.leftover) {
 			outline: 1.5px dashed var(--ink);
 			outline-offset: 0;
-		}
-	}
-
-	@keyframes settle {
-		0%,
-		30% {
-			background: var(--ink);
-			color: var(--paper);
 		}
 	}
 
@@ -139,12 +127,6 @@
 
 		.letter {
 			font-size: 1.25rem;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.letter :global(.settling) {
-			animation: none;
 		}
 	}
 </style>

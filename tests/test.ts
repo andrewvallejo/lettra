@@ -161,3 +161,11 @@ for (const { old, now, rest, left } of [
 		await expect(page.locator('.letter .leftover')).toHaveText(left);
 	});
 }
+
+test('a linked word opens on the first click after Done', async ({ page }) => {
+	await pasteLetter(page, 'Dear OmniBark,\nThank you, OmniBark.');
+	await linkPhrase(page, 'OmniBark');
+	// A real click takes a moment, long enough for the letter to redraw under it
+	await page.locator('.wordiable').last().click({ delay: 70 });
+	await expect(page.getByRole('textbox', { name: 'Replace OmniBark' })).toBeFocused();
+});

@@ -59,7 +59,6 @@ export class LetterEditor {
 
 	#view: EditorView | undefined;
 	#scroller: HTMLElement | undefined;
-	#justSwapped: number | null = null;
 	#isPointing = false;
 
 	mount(parent: HTMLElement, scroller: HTMLElement) {
@@ -250,9 +249,17 @@ export class LetterEditor {
 		// Carry on typing after the word that was tapped
 		if (at >= 0) tr.setSelection(TextSelection.create(tr.doc, tr.mapping.map(places[at].to)));
 		const saved = opening.apply(closeHistory(tr));
-		this.#justSwapped = id;
 		this.#save(saved.apply(closeHistory(saved.tr)));
-		this.#justSwapped = null;
+		this.#settle(id);
+	}
+
+	/** Let every copy fade from solid. A decoration would redraw the words and swallow the next click. */
+	#settle(id: number) {
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		const solid = { background: 'var(--ink)', color: 'var(--paper)' };
+		for (const word of this.#view?.dom.querySelectorAll(`[data-id="${id}"]`) ?? []) {
+			word.animate([solid, { ...solid, offset: 0.3 }, {}], { duration: 900, easing: 'ease-out' });
+		}
 	}
 
 	#dispatch(tr: Transaction) {
@@ -293,13 +300,9 @@ export class LetterEditor {
 			return DecorationSet.create(doc, [Decoration.node(0, 2, { class: 'blank' })]);
 		}
 		const decorations = [];
-		for (const { id, places } of this.wordiables) {
-			const name =
-				id === this.swap?.id ? 'active' : id === this.#justSwapped ? 'settling' : undefined;
-			if (!name) continue;
-			for (const { from, to } of places) {
-				decorations.push(Decoration.inline(from, to, { class: name }));
-			}
+		const swapping = this.wordiables.find(({ id }) => id === this.swap?.id);
+		for (const { from, to } of swapping?.places ?? []) {
+			decorations.push(Decoration.inline(from, to, { class: 'active' }));
 		}
 		for (const { from, to, wordiable } of this.leftovers) {
 			const style = `--ink: ${inkOf(wordiable.id)}`;
