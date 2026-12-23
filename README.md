@@ -6,62 +6,21 @@
 
 </div>
 
-> [Lettra](https://lettra.vercel.app) is a means for job seekers to reduce the time it takes to write a cover letter by selecting keywords to turn into variables, thus **effortlessly** changing _all_ occurrences of any words.
-
-<div align='right'>
-
-<sub>**_Application has now reached beta!_**</sub>
-
-</div>
+> [Lettra](https://lettra.vercel.app) is a cover letter editor for when you're applying to a lot of jobs. Link the words that change each time, like the company or the role. Change one and every copy changes with it.
 
 ## Features
 
-- Each word in your
-  document is
-  interactable, allowing
-  you to do more than the
-  average editor.
-  Matching wordiables
-  are all linked to each
-  other, allowing for
-  blazingly-fast editing.
-
-- Any text can instantly
-  become a wordiable
-  upon being clicked or
-  wrapped in backslashes
-
-- Any word can become
-  a wordiable and visa-
-  versa. All consecutive
-  matching text will
-  automatically update
-  as well.
-
-- Double-click any word
-  to enable its mini-editor.
-  Anything you type into
-  the word's input will
-  replace all consecutive
-  terms.
-
-- If a word becomes a
-  wordiable, then every
-  matching text in the
-  document will sync to
-  the new word color.
-
-- Each type of word has
-  its own visual effects for
-  easy identification. Word
-  tvpes also interact
-  differentlv when clicked
-  or when the cursor
-  hovers over.
+- Linked words are called Wordiables. Link a word once and every copy of it in the letter is linked.
+- Rename a Wordiable from any copy. The rest change as you type.
+- If the last company's name is still in there somewhere, Lettra points it out before you send it.
+- Every Wordiable gets its own color, in ROYGBIV order.
+- Your letter is saved in your browser, so it's there when you come back.
 
 <div align='center'>
 
 ## Demo
+
+This is the 2022 version.
 
 ![Demo](https://user-images.githubusercontent.com/17935770/197898033-69f35357-39a8-46b8-8565-831e77966407.gif)
 
@@ -104,32 +63,21 @@ npm test
 
 ## Usage
 
-Insert your cover letter and then wrap backslashes (`\`) behind _and_ in front of the words you want to convert into a Wordiable.<sup>(word variable)</sup>
+1. Paste your cover letter.
+2. Tap a word that changes with each job, then tap **Link**. On a computer, double-click the word.
+3. Tap any copy of it, type the new word and press **Done**.
+4. Copy the letter and send it.
 
-> **For example**: `Dear OmniBark Hirer,` should look like `Dear \OmniBark\ Hirer,`
+Say your letter starts like this:
 
-Do this to each word you would like to swap out for another easily, up to seven unique words.
+> I'm applying for the frontend job at Flamingo.
 
-Every iteration of `\OmniBark\` will now automatically have the corresponding color. The color will automatically change based on the order the Wordiables are seen within the document. <sup>(colors are ROYGBIV)</sup>
-
-In the previous example, every iteration of `\OmniBark\` will turn red. If you were to add a new wordiable anywhere ahead of `\OmniBark\,` then all of the Wordiables will shift colors accordingly.
-
-> **For Example**: `\Dear\ \OmniBark\ Hirer,`
-
-In this example,`\Dear\` (and any of the following iterations of the word) will turn red, and all instances of `OmniBark` will now be orange.
-
-```
- Dear \OmniBark\ Hirer,
- I would love to work at \OmniBark\ because...
-```
+Link `Flamingo`, change it to `OmniBark`, and every Flamingo in the letter is now OmniBark.
 
 ## Roadmap
 
-- Add localStorage always to have your most recent Cover Letter.
-- Add "Paragraphiables" that will hold different variations of your CL.
-  - Wordiables will be consistent in each stored paragraph to further increase the efficiency of creating versions of cover letters for when applying to companies with different core values or positions.
-- Add 'auto-detect Wordiables' feature that will try and determine which words are the ones the job-seeker would've chosen manually.
-- Fully Interactive for Mobile- this won't simply be a smaller editor but one that has mobile-centric design first (no feature will be compromised).
+- Paragraphiables: keep a few versions of a paragraph and swap in the one that fits the job. Wordiables stay linked inside them.
+- Suggest which words are worth linking.
 
 <div align='center'>
 
