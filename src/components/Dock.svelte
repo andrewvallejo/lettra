@@ -32,9 +32,9 @@
 		}
 	};
 
-	const copy = async () => {
+	const copy = async (text: string) => {
 		try {
-			await navigator.clipboard.writeText(editor.text);
+			await navigator.clipboard.writeText(text);
 			say('Copied');
 		} catch {
 			say("Couldn't copy. Select the letter instead");
@@ -101,52 +101,69 @@
 			</div>
 			<button class="solid">Done</button>
 		</form>
-	{:else if editor.isBlank}
-		<div class="row">
-			<button class="solid" onclick={paste}>Paste letter</button>
-			<button class="quiet" onclick={() => editor.write(sample)}>Try a sample</button>
-			{#if editor.canUndo}
-				<button class="quiet" onclick={() => editor.undo()}>Undo</button>
-			{/if}
-		</div>
 	{:else}
-		{#if leftover}
-			<div class="row leftover" style:--ink={inkOf(leftover.wordiable.id)}>
-				<button class="find" onclick={() => editor.reveal(leftover)}>
-					<small>Still says</small>
-					{leftover.text}
-				</button>
-				<button class="solid" onclick={() => editor.replaceLeftover(leftover)}>
-					Use {leftover.wordiable.text}
-				</button>
-				<button class="quiet" onclick={() => editor.keepLeftover(leftover)}>Keep</button>
+		{#if editor.unreadable}
+			<div class="row news">
+				<p><small>Your last letter wouldn't open.</small></p>
+				<button class="solid" onclick={() => copy(editor.unreadable)}>Copy text</button>
+				<button class="quiet" onclick={() => editor.discardUnreadable()}>Discard</button>
 			</div>
 		{/if}
-		<div class="row">
-			{#if editor.pick || editor.wordiables.length}
-				<div class="words">
-					{#if editor.pick}
-						<button
-							class="link"
-							style:--ink={editor.pickInk}
-							onclick={() => editor.link()}
-							aria-label="Link {editor.pick.text} in {count(editor.pickCount)}"
-						>
-							<span>Link <strong>{editor.pick.text}</strong></span>
-							<small>{editor.pickCount}</small>
-						</button>
-					{/if}
-					{#each editor.wordiables as { id, text, places } (id)}
-						<button class="word" style:--ink={inkOf(id)} onclick={() => editor.open(id)}>
-							<span>{text}</span><small>{places.length}</small>
-						</button>
-					{/each}
+		{#if editor.isBlank}
+			<div class="row">
+				<button class="solid" onclick={paste}>Paste letter</button>
+				<button class="quiet" onclick={() => editor.write(sample)}>Try a sample</button>
+				{#if editor.canUndo}
+					<button class="quiet" onclick={() => editor.undo()}>Undo</button>
+				{/if}
+			</div>
+		{:else}
+			{#if editor.savedSwap}
+				<div class="row news">
+					<p class="find">
+						<small>Changed in {count(editor.savedSwap.places)}</small>
+						{editor.savedSwap.text}
+					</p>
+					<button class="quiet" onclick={() => editor.undo()}>Undo</button>
 				</div>
-			{:else}
-				<p>Pick a word that changes with each job.</p>
+			{:else if leftover}
+				<div class="row news leftover" style:--ink={inkOf(leftover.wordiable.id)}>
+					<button class="find" onclick={() => editor.reveal(leftover)}>
+						<small>Still says</small>
+						{leftover.text}
+					</button>
+					<button class="solid" onclick={() => editor.replaceLeftover(leftover)}>
+						Use {leftover.wordiable.text}
+					</button>
+					<button class="quiet" onclick={() => editor.keepLeftover(leftover)}>Keep</button>
+				</div>
 			{/if}
-			<button class="solid" onclick={copy}>Copy</button>
-		</div>
+			<div class="row">
+				{#if editor.pick || editor.wordiables.length}
+					<div class="words">
+						{#if editor.pick}
+							<button
+								class="link"
+								style:--ink={editor.pickInk}
+								onclick={() => editor.link()}
+								aria-label="Link {editor.pick.text} in {count(editor.pickCount)}"
+							>
+								<span>Link <strong>{editor.pick.text}</strong></span>
+								<small>{editor.pickCount}</small>
+							</button>
+						{/if}
+						{#each editor.wordiables as { id, text, places } (id)}
+							<button class="word" style:--ink={inkOf(id)} onclick={() => editor.open(id)}>
+								<span>{text}</span><small>{places.length}</small>
+							</button>
+						{/each}
+					</div>
+				{:else}
+					<p>Pick a word that changes with each job.</p>
+				{/if}
+				<button class="solid" onclick={() => copy(editor.text)}>Copy</button>
+			</div>
+		{/if}
 	{/if}
 	<p class="notice" role="status">{notice}</p>
 </div>
@@ -181,8 +198,15 @@
 			padding-inline: 4.5rem;
 		}
 
-		&.leftover {
+		&.news {
 			border-bottom: 1px solid #0002;
+
+			p {
+				color: var(--ink);
+			}
+		}
+
+		&.leftover {
 			color: var(--ink);
 		}
 	}

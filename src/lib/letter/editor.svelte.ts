@@ -6,6 +6,7 @@ import { Decoration, DecorationSet, EditorView } from 'prosemirror-view';
 import { flushSync } from 'svelte';
 import { keepLinks } from './keepLinks';
 import { inkOf, isBlank, schema, toSlice, toText } from './letter';
+import { discardUnreadable, loadLetter, loadUnreadable, saveLetter } from './storage';
 import {
 	fill,
 	findPlain,
@@ -19,8 +20,6 @@ import {
 	type Wordiable
 } from './wordiables';
 
-const STORAGE_KEY = 'lettra:letter';
-
 /** One rename from open to Done. Previews always start from `opening`, so it undoes in one step. */
 type Swap = Wordiable & { opening: EditorState; at: number; isNew: boolean };
 
@@ -31,24 +30,16 @@ const plugins = [
 	keepLinks()
 ];
 
-const load = () => {
-	try {
-		const saved = localStorage.getItem(STORAGE_KEY);
-		if (!saved) return;
-		const doc = schema.nodeFromJSON(JSON.parse(saved));
-		doc.check();
-		return doc;
-	} catch {
-		return;
-	}
-};
-
 export class LetterEditor {
 	state = $state.raw(EditorState.create({ schema, plugins }));
 	swap = $state.raw<Swap | null>(null);
 	draft = $state('');
 	pick = $state.raw<(Place & { text: string }) | null>(null);
 	input = $state<HTMLInputElement>();
+	/** A rename that was saved by tapping away from it, until the letter changes again. */
+	savedSwap = $state.raw<{ text: string; places: number } | null>(null);
+	/** What's left of an earlier letter that wouldn't open. */
+	unreadable = $state('');
 
 	wordiables = $derived(wordiablesIn(this.state.doc));
 	leftovers = $derived(this.swap ? [] : leftoversIn(this.state.doc, this.wordiables));
@@ -62,8 +53,9 @@ export class LetterEditor {
 	#isPointing = false;
 
 	mount(parent: HTMLElement, scroller: HTMLElement) {
-		const doc = load();
+		const doc = loadLetter();
 		if (doc) this.state = EditorState.create({ doc, plugins });
+		this.unreadable = loadUnreadable();
 		this.#scroller = scroller;
 		this.#view = new EditorView(
 			{ mount: parent },
@@ -139,9 +131,14 @@ export class LetterEditor {
 		this.reveal();
 	}
 
-	/** Save when focus leaves the field, without pulling focus back. */
+	/** Save when focus moves elsewhere in the page, and say so, since the name may be half typed. */
 	leave() {
+		// Switching to another app blurs the field too, but it's still the one in use on the way back
+		if (!this.swap || document.activeElement === this.input) return;
+		const { text: old, places } = this.swap;
+		const text = this.draft.trim() || old;
 		this.#commit();
+		if (text !== old) this.savedSwap = { text, places: places.length };
 	}
 
 	next(step: number) {
@@ -193,6 +190,11 @@ export class LetterEditor {
 		undo(this.state, (tr) => this.#save(this.state.apply(tr)));
 	}
 
+	discardUnreadable() {
+		discardUnreadable();
+		this.unreadable = '';
+	}
+
 	focus() {
 		this.#view?.focus();
 	}
@@ -226,6 +228,7 @@ export class LetterEditor {
 	#start(swap: Omit<Swap, 'opening'>) {
 		this.swap = { ...swap, opening: this.state };
 		this.pick = null;
+		this.savedSwap = null;
 		this.preview(swap.text);
 		// The field has to exist before this tap ends, or a phone won't open its keyboard
 		flushSync();
@@ -282,12 +285,9 @@ export class LetterEditor {
 	}
 
 	#save(state: EditorState) {
+		this.savedSwap = null;
 		this.#show(state);
-		try {
-			localStorage.setItem(STORAGE_KEY, JSON.stringify(state.doc.toJSON()));
-		} catch {
-			// Private browsing can refuse storage. The letter still works until the tab closes.
-		}
+		saveLetter(state.doc);
 	}
 
 	#show(state: EditorState) {

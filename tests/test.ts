@@ -110,6 +110,30 @@ const linkPhrase = async (page: Page, phrase: string, line = 0, name = '') => {
 	await expect(editorIn(page)).toBeFocused();
 };
 
+test("a letter that won't open is kept until it's discarded", async ({ page }) => {
+	await page.goto('/');
+	await page.evaluate(() => {
+		const content = [{ type: 'paragraph', content: [{ type: 'text', text: 'My only copy' }] }];
+		localStorage.setItem('lettra:letter', JSON.stringify({ type: 'doc', content }));
+	});
+	await page.reload();
+	await page.getByRole('button', { name: 'Paste letter' }).waitFor();
+	await editorIn(page).tap();
+	await page.keyboard.type('x');
+	await page.reload();
+
+	await expect(editorIn(page)).toHaveText('x');
+	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+	await page.getByRole('button', { name: 'Copy text' }).tap();
+	await expect(page.getByText('Copied')).toBeVisible();
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('My only copy');
+
+	await page.getByRole('button', { name: 'Discard' }).tap();
+	await page.reload();
+	await expect(page.getByRole('button', { name: 'Copy', exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Copy text' })).toHaveCount(0);
+});
+
 test('a linked word that gets split or merged goes back to plain text', async ({ page }) => {
 	const words = page.locator('.wordiable');
 
@@ -161,6 +185,20 @@ for (const { old, now, rest, left } of [
 		await expect(page.locator('.letter .leftover')).toHaveText(left);
 	});
 }
+
+test('tapping away from a half-typed name can be undone', async ({ page }) => {
+	const words = page.locator('.wordiable');
+
+	await pasteLetter(page, 'Dear OmniBark,\nThank you, OmniBark.\nAndrew');
+	await linkPhrase(page, 'OmniBark');
+	await words.last().tap();
+	await page.keyboard.type('No');
+	await page.locator('.letter p').last().tap();
+	await expect(words).toHaveText(['No', 'No']);
+	await expect(page.getByText('Changed in 2 places')).toBeVisible();
+	await page.getByRole('button', { name: 'Undo' }).tap();
+	await expect(words).toHaveText(['OmniBark', 'OmniBark']);
+});
 
 test('a linked word opens on the first click after Done', async ({ page }) => {
 	await pasteLetter(page, 'Dear OmniBark,\nThank you, OmniBark.');
