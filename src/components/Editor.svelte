@@ -48,10 +48,7 @@
 						{:else}
 							<span>
 								<LiveWord {word} {textArea} />
-							</span>
-						{/if}
-						{#if word.string !== '<br>'}
-							{space}
+							</span>{space}
 						{/if}
 					{/key}
 				{/each}
@@ -99,21 +96,24 @@
 			}
 		}
 		label[for='editor'] {
+			position: absolute;
 			font-size: 0;
 		}
+		// Both layers share one grid cell, so they grow and scroll together
 		.container {
+			display: grid;
+			grid-template: minmax(max-content, 1fr) / 100%;
 			position: relative;
 			width: 100%;
 			height: 100%;
+			border: 2.5px solid grey;
+			overflow-y: auto;
 
 			.live-text {
 				z-index: 1;
-				position: absolute;
-				inset: 0.125rem;
-				letter-spacing: 0.01rem;
-				width: 100%;
-				height: 100%;
+				grid-area: 1 / 1;
 				pointer-events: none;
+				white-space: pre-wrap;
 				overflow-wrap: break-word;
 
 				& span:has(:global(.wordiableCopy)):hover {
@@ -144,11 +144,10 @@
 			}
 
 			.text-input {
-				position: absolute;
+				grid-area: 1 / 1;
 				width: 100%;
-				height: inherit;
 				padding: 0;
-				border: 2.5px solid grey;
+				border: none;
 				outline: none;
 				color: transparent;
 				resize: none;

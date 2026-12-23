@@ -50,10 +50,16 @@
 		if (type === 'wordiableCopy') return;
 		let splitted: string[] = $cleanText;
 		let newText: string;
-		textArea.focus();
+		textArea.focus({ preventScroll: true });
 		splitted[index] = flippedWord;
 		newText = reverseParseText(splitted.join(' '));
 		textStore.set(newText);
+	};
+
+	const handleKeyDown = (event: KeyboardEvent) => {
+		if (event.key !== 'Enter' && event.key !== ' ') return;
+		event.preventDefault();
+		handleClick();
 	};
 
 	const handleDoubleClick = () => {
@@ -68,7 +74,7 @@
 		}, 250);
 	};
 
-	// The input only exists once Svelte swaps it in for the button
+	// The input only exists once Svelte swaps it in for the word
 	const selectText = async () => {
 		await tick();
 		htmlInput.focus();
@@ -89,13 +95,13 @@
 			textStore.set(reverseParseText(splitted.join(' ')));
 			isTextMenuActive = false;
 			isSelected = false;
-			textArea.focus();
+			textArea.focus({ preventScroll: true });
 			textArea.setSelectionRange($textStore.length, $textStore.length);
 		} else if (event.key === 'Escape') {
 			event.preventDefault();
 			isTextMenuActive = false;
 			isSelected = false;
-			textArea.focus();
+			textArea.focus({ preventScroll: true });
 			textArea.setSelectionRange($textStore.length, $textStore.length);
 		}
 	};
@@ -120,22 +126,22 @@
 			style="width: {value.length}ch;"
 		/>
 	{:else}
-		<button
+		<span
+			role="button"
+			tabindex="0"
 			on:dblclick={handleDoubleClick}
 			on:click={() => debounce(handleClick)}
+			on:keydown={handleKeyDown}
 			style="color: {$color}"
 			class={word.type}
 		>
 			{#if word.isWordiable}
-				<div style="color: {$color};">
-					<p class="back-slash">\</p>
-					{removeBackSlashes(string)}
-					<p class="back-slash">\</p>
-				</div>
+				<span class="back-slash">\</span>{removeBackSlashes(string)}<span class="back-slash">\</span
+				>
 			{:else}
 				{string}
 			{/if}
-		</button>
+		</span>
 	{/if}
 </span>
 
@@ -146,8 +152,10 @@
 		.word {
 			font-weight: 400;
 		}
+		// Bold with a stroke, since a heavier weight is wider than the textarea's text
 		.wordiable {
-			font-weight: 600;
+			font-weight: 400;
+			-webkit-text-stroke: 1.2px;
 		}
 		.wordiableCopy {
 			font-weight: 400;
@@ -155,23 +163,18 @@
 		}
 		.back-slash {
 			opacity: 0.15;
-			font-weight: 200;
+			-webkit-text-stroke: 0;
 		}
-		button {
-			position: relative;
-			border-bottom: transparent 0px solid;
+		[role='button'] {
 			cursor: pointer;
 
 			&:focus {
-				font-weight: 700;
+				-webkit-text-stroke: 1.4px;
 				transition: all 250ms ease-in-out;
 			}
 			&:active {
 				transition: all 250ms ease-in-out;
-				font-weight: 700;
-			}
-			div {
-				display: flex;
+				-webkit-text-stroke: 1.4px;
 			}
 		}
 
