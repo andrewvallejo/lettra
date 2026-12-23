@@ -18,6 +18,7 @@ export default defineConfig({
 	},
 	resolve: {
 		alias: {
+			$lib: path.resolve('/src/lib'),
 			$stores: path.resolve('/src/stores'),
 			$components: path.resolve('/src/components'),
 			$text: path.resolve('/src/components/editor/text'),
