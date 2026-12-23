@@ -2,6 +2,7 @@
 	import type { LetterEditor } from '$lib/letter/editor.svelte';
 	import { inkOf } from '$lib/letter/letter';
 	import { sample } from '$lib/letter/sample';
+	import { penWidth } from '$lib/pen/handwriting';
 	import type { PenPage } from '$lib/pen/page.svelte';
 	import CopyButton from './CopyButton.svelte';
 
@@ -20,6 +21,7 @@
 	const HEADER = 64;
 	const LIST = 52;
 	const GAP = 16;
+	const DONE = 84;
 
 	let problem = $state('');
 	let problemTimer: ReturnType<typeof setTimeout>;
@@ -27,6 +29,8 @@
 	let notesHeight = $state(0);
 	let dock = $state<HTMLElement>();
 	let written = $state<HTMLElement>();
+	let slipWidth = $state(0);
+	let windowWidth = $state(0);
 
 	const leftover = $derived(editor.leftovers[0]);
 	const listed = $derived(
@@ -43,6 +47,13 @@
 		const lowest = pen.view.bottom - notesHeight - GAP;
 		return Math.max(highest, Math.min((beside?.top ?? 0) - 24, lowest));
 	});
+
+	// A long name is written smaller until it fits, and only then scrolls
+	const room = $derived(isWide ? Math.min(windowWidth / 2 - 188, 420) : slipWidth - DONE);
+	const inPen = $derived(penWidth(editor.draft || editor.swap?.text || ''));
+	const size = $derived(
+		(isWide ? [34, 28, 22] : [28, 24, 20]).find((px) => inPen * px <= room) ?? 20
+	);
 
 	$effect(() => {
 		if (!isWide || !editor.swap || !dock || !written) return;
@@ -114,9 +125,16 @@
 			{/if}
 			<button type="button" onclick={() => editor.unlink()}>Unlink</button>
 		</div>
-		<div class="write" bind:this={written} class:drawn={pen.copies[0]?.[0].top < pen.view.bottom}>
+		<div
+			class="write"
+			bind:this={written}
+			bind:clientWidth={slipWidth}
+			class:drawn={pen.copies[0]?.[0].top < pen.view.bottom}
+		>
 			<input
 				bind:this={editor.input}
+				style:font-size="{size}px"
+				style:width={isWide ? `${Math.min(Math.max(inPen * size + 10, 240), room)}px` : null}
 				value={editor.draft}
 				oninput={({ currentTarget }) => editor.preview(currentTarget.value)}
 				onkeydown={handleKeyDown}
@@ -189,6 +207,8 @@
 		<small>×{editor.pickCount}</small>
 	</button>
 {/snippet}
+
+<svelte:window bind:innerWidth={windowWidth} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
@@ -268,7 +288,6 @@
 
 		/* The dock turns into the slip of paper being written on */
 		&.swapping {
-			border-top: 2px solid var(--ink);
 			background: var(--wash);
 		}
 
@@ -453,7 +472,6 @@
 		outline: none;
 		background: linear-gradient(var(--ink) 0 0) 0 calc(100% - 0.125rem) / 100% 1.5px no-repeat;
 		color: var(--ink);
-		font-size: 1.75rem;
 		line-height: 1;
 		font-family: var(--pen);
 		caret-color: var(--text);
@@ -536,8 +554,8 @@
 		}
 
 		input {
+			flex: none;
 			height: 3.25rem;
-			font-size: 2.125rem;
 		}
 
 		.keys {
@@ -558,11 +576,22 @@
 	/* On a tablet the letter is a column, but the bar still crosses the screen */
 	@media (min-width: 640px) {
 		.dock:not(.wide) {
+			border-top-color: transparent;
 			box-shadow: 0 0 0 100vmax var(--slip);
 			clip-path: inset(0 -100vmax);
 
 			&.swapping {
 				box-shadow: 0 0 0 100vmax var(--wash);
+			}
+
+			&::before {
+				position: absolute;
+				top: -1px;
+				right: -100vmax;
+				left: -100vmax;
+				height: 1px;
+				background: var(--hairline);
+				content: '';
 			}
 		}
 	}
