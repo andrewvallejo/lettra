@@ -9,7 +9,7 @@
 
 	const typeInstructions = () => {
 		const interval = setInterval(() => {
-			if ($instructions.script.length > $text.length) {
+			if ($instructions.active && $instructions.script.length > $text.length) {
 				$text += $instructions.script[$text.length];
 			} else {
 				clearInterval(interval);

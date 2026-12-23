@@ -64,3 +64,22 @@ test('double-clicking a repeated wordiable selects its text', async ({ page }) =
 	await expect(editor).toHaveValue('Dear \\Starlight\\ Hirer \\Starlight\\ team');
 	expect(errors).toEqual([]);
 });
+
+test('a key pressed as the instructions finish clears the editor', async ({ page }) => {
+	test.setTimeout(45_000);
+	await page.goto('/');
+	const editor = page.locator('#editor');
+	await editor.evaluate(
+		(textArea: HTMLTextAreaElement) =>
+			new Promise<void>((resolve) => {
+				const interval = setInterval(() => {
+					if (!textArea.value.endsWith('begin!')) return;
+					clearInterval(interval);
+					window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+					resolve();
+				});
+			})
+	);
+	await page.waitForTimeout(250);
+	await expect(editor).toHaveValue('');
+});
