@@ -7,6 +7,7 @@
 	--ink: var(--text);
 	--quiet: #665c51;
 	--hairline: #231c1729;
+	--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .14 0 0 0 0 .11 0 0 0 0 .09 .5 .5 0 0 -.36'/%3E%3C/filter%3E%3Crect width='200' height='200' opacity='.14' filter='url(%23g)'/%3E%3C/svg%3E");
 
 	/* The seven wordiable inks, in rainbow order since 2022 */
 	--ink-0: #b3213d;
@@ -46,7 +47,7 @@ body {
 	height: 100%;
 	overflow: hidden;
 	overscroll-behavior: none;
-	background: var(--paper);
+	background: var(--grain) var(--paper);
 	color: var(--text);
 }
 
@@ -72,6 +73,10 @@ button {
 		background: var(--ink);
 		color: var(--paper);
 	}
+}
+
+::selection {
+	background: #d9b98a80;
 }
 
 :focus-visible {

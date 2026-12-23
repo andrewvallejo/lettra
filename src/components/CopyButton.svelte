@@ -27,7 +27,7 @@
 			</span>
 		{/if}
 	</span>
-	<span class:hidden={!isCopied} role="status">{isCopied ? 'Copied ✓' : ''}</span>
+	<span class:hidden={!isCopied}>Copied ✓</span>
 </button>
 
 <style>

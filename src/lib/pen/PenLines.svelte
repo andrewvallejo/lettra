@@ -45,7 +45,7 @@
 		return {
 			drawn: `M${TRUNK} ${opened.bottom}V${Math.min(top, opened.bottom)}`,
 			above: top > first ? `M${TRUNK} ${top}V${first}` : '',
-			below: `M${TRUNK} ${opened.bottom}V${opened.bottom + 20000}`
+			below: `M${TRUNK} ${opened.bottom}V${Math.max(opened.bottom, pen.size.height)}`
 		};
 	});
 	const span = $derived(
@@ -76,7 +76,7 @@
 				<path d={loopAround(box)} in:penIn={{ duration: 240 }} />
 			{/each}
 			{#if !isWide}
-				<text x={pen.width - 15} y={boxes[0].bottom - 2}>?</text>
+				<text x={pen.size.width - 15} y={boxes[0].bottom - 2}>?</text>
 			{/if}
 		</g>
 	{/each}
@@ -94,7 +94,7 @@
 				<path d={trunk.drawn} in:penIn|global out:penOut|global />
 				<path d={trunk.above} out:fade|global={{ duration: 80 }} />
 			{/if}
-			{#each lines as box, index}
+			{#each lines as box}
 				{#if !isWide || box !== pen.anchor}
 					{@const order = Math.max(seen.length - 1 - seen.indexOf(box), 0)}
 					<path

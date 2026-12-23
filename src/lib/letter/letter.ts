@@ -22,7 +22,8 @@ export const schema = new Schema({
 	}
 });
 
-export const inkOf = (id: number) => `var(--ink-${id % 7})`;
+export const inks = [0, 1, 2, 3, 4, 5, 6].map((id) => `var(--ink-${id})`);
+export const inkOf = (id: number) => inks[id % inks.length];
 
 const toLines = (text: string) =>
 	text

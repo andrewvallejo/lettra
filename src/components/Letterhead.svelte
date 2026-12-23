@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { LetterEditor } from '$lib/letter/editor.svelte';
+	import { inks } from '$lib/letter/letter';
 	import CopyButton from './CopyButton.svelte';
 
 	type Props = { editor: LetterEditor; isReady: boolean };
@@ -11,8 +12,8 @@
 	<h1>
 		lettra
 		<span class="colors" aria-hidden="true">
-			{#each { length: 7 }, index}
-				<span style:background="var(--ink-{index})"></span>
+			{#each inks as ink (ink)}
+				<span style:background={ink}></span>
 			{/each}
 		</span>
 	</h1>
@@ -77,7 +78,7 @@
 			top: 0;
 			height: 4rem;
 			border-bottom: 1px solid var(--hairline);
-			background: var(--paper);
+			background: var(--grain) var(--paper);
 			padding-inline: 2rem;
 		}
 

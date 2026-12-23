@@ -63,7 +63,11 @@
 <main style:top="{screen.top}px" style:height={screen.height}>
 	<div class="scroller" bind:this={scroller}>
 		<Letterhead {editor} {isReady} />
-		<div class="sheet" class:plain={editor.copied === editor.text} bind:this={sheet}>
+		<div
+			class="sheet"
+			class:plain={!!editor.copied && editor.copied === editor.text}
+			bind:this={sheet}
+		>
 			<div class="letter" bind:this={letter}></div>
 			{#if isReady}
 				<PenLines {editor} {pen} {note} isWide={wide.current} rule={RULE} />
@@ -85,6 +89,7 @@
 	{#if isReady && !wide.current}
 		<Dock {editor} {pen} isWide={false} hasKeyboard={screen.hasKeyboard} />
 	{/if}
+	<p class="unseen" role="status">{editor.copied && 'Copied'}</p>
 </main>
 
 <style>
@@ -94,18 +99,6 @@
 		left: 0;
 		flex-direction: column;
 		width: 100%;
-		background: var(--paper);
-
-		/* Paper grain, behind everything */
-		&::before {
-			position: absolute;
-			inset: 0;
-			opacity: 0.06;
-			background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23g)'/%3E%3C/svg%3E");
-			content: '';
-			pointer-events: none;
-			mix-blend-mode: multiply;
-		}
 	}
 
 	.scroller {
@@ -166,6 +159,15 @@
 		opacity: 0;
 	}
 
+	/* Read out, not shown: the button says the same thing */
+	.unseen {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
 	.invitation {
 		position: absolute;
 		top: 5rem;
@@ -174,6 +176,7 @@
 		font-size: 1.75rem;
 		line-height: 1.2;
 		font-family: var(--pen);
+		white-space: nowrap;
 		pointer-events: none;
 
 		svg {
@@ -191,6 +194,22 @@
 			stroke-width: 1.5;
 			stroke-linecap: round;
 			stroke-linejoin: round;
+		}
+	}
+
+	@media (max-width: 340px) {
+		.invitation {
+			left: 3.75rem;
+			font-size: 1.375rem;
+		}
+	}
+
+	/* On a tablet, keep lines a comfortable length */
+	@media (min-width: 640px) and (max-width: 959.9px) {
+		main {
+			left: 50%;
+			width: 40rem;
+			transform: translateX(-50%);
 		}
 	}
 

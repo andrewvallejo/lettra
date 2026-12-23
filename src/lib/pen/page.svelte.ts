@@ -12,7 +12,7 @@ export class PenPage {
 	leftovers = $state.raw<{ id: number; boxes: Box[] }[]>([]);
 	/** The part of the sheet that's on screen. */
 	view = $state.raw({ top: 0, bottom: 0 });
-	width = $state(0);
+	size = $state.raw({ width: 0, height: 0 });
 
 	inView = $derived(
 		this.copies.map(([first]) => first.bottom > this.view.top && first.top < this.view.bottom)
@@ -51,7 +51,7 @@ export class PenPage {
 	measure() {
 		if (!this.#sheet) return;
 		const editor = this.#editor;
-		const { left, top, width } = this.#sheet.getBoundingClientRect();
+		const { left, top, width, height } = this.#sheet.getBoundingClientRect();
 		const boxesOf = (place: Place) => {
 			const lines: Box[] = [];
 			for (const rect of editor.rectsOf(place)) {
@@ -73,7 +73,7 @@ export class PenPage {
 		const boxed = (places: Place[]) => places.map(boxesOf).filter((boxes) => boxes.length);
 
 		const { swap, pick, wordiables, leftovers } = editor;
-		this.width = width;
+		this.size = { width, height };
 		this.copies = boxed(wordiables.find(({ id }) => id === swap?.id)?.places ?? []);
 		this.picks = pick && !swap ? boxed(editor.placesFor(pick)) : [];
 		this.leftovers = leftovers

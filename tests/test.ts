@@ -125,7 +125,7 @@ test("a letter that won't open is kept until it's discarded", async ({ page }) =
 	await expect(editorIn(page)).toHaveText('x');
 	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
 	await page.getByRole('button', { name: 'Copy text' }).tap();
-	await expect(page.getByText('Copied')).toBeVisible();
+	await expect(page.getByRole('status')).toHaveText('Copied');
 	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('My only copy');
 
 	await page.getByRole('button', { name: 'Discard' }).tap();

@@ -18,12 +18,14 @@
 	let { editor, pen, isWide, hasKeyboard, note = $bindable({ x: 0, y: 0 }) }: Props = $props();
 
 	const HEADER = 64;
+	const LIST = 52;
 	const GAP = 16;
 
 	let problem = $state('');
 	let problemTimer: ReturnType<typeof setTimeout>;
 	let listHeight = $state(0);
 	let notesHeight = $state(0);
+	let dock = $state<HTMLElement>();
 	let written = $state<HTMLElement>();
 
 	const leftover = $derived(editor.leftovers[0]);
@@ -37,14 +39,14 @@
 		const beside = editor.swap
 			? pen.anchor
 			: (pen.picks[0]?.[0] ?? (editor.savedSwap ? undefined : pen.leftovers[0]?.boxes[0]));
-		const highest = pen.view.top + HEADER + GAP + listHeight + GAP;
+		const highest = Math.max(LIST, pen.view.top + HEADER + GAP) + listHeight + GAP;
 		const lowest = pen.view.bottom - notesHeight - GAP;
 		return Math.max(highest, Math.min((beside?.top ?? 0) - 24, lowest));
 	});
 
 	$effect(() => {
-		if (!isWide || !editor.swap || !written) return;
-		note = { x: written.offsetLeft - 8, y: noteTop + written.offsetTop + written.offsetHeight / 2 };
+		if (!isWide || !editor.swap || !dock || !written) return;
+		note = { x: dock.offsetLeft - 6, y: noteTop + written.offsetTop + written.offsetHeight / 2 };
 	});
 
 	const explain = (text: string) => {
@@ -190,6 +192,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
+	bind:this={dock}
 	class="dock"
 	class:wide={isWide}
 	class:swapping={editor.swap}
@@ -200,7 +203,7 @@
 	{#if isWide}
 		<div class="list" bind:clientHeight={listHeight}>
 			{@render words()}
-			{#if !editor.isBlank}
+			{#if !editor.isBlank && !editor.swap}
 				<p>
 					{editor.wordiables.length
 						? 'Click a linked word to change it everywhere.'
@@ -346,7 +349,11 @@
 	}
 
 	.name {
+		max-width: 11rem;
+		overflow: hidden;
 		color: var(--ink);
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.link {
@@ -425,7 +432,7 @@
 	.dock:not(.wide) .write.drawn::before {
 		position: absolute;
 		top: -2.625rem;
-		bottom: 0.25rem;
+		bottom: 0.125rem;
 		left: calc(var(--trunk) - var(--gutter) - 0.75px);
 		width: calc(var(--gutter) - var(--trunk) + 2px);
 		border-bottom: 1.5px solid var(--ink);
@@ -543,6 +550,18 @@
 				padding: 0.5rem 0;
 				font-style: inherit;
 				font-size: inherit;
+			}
+		}
+	}
+
+	/* On a tablet the letter is a column, but the bar still crosses the screen */
+	@media (min-width: 640px) {
+		.dock:not(.wide) {
+			box-shadow: 0 0 0 100vmax var(--slip);
+			clip-path: inset(0 -100vmax);
+
+			&.swapping {
+				box-shadow: 0 0 0 100vmax var(--wash);
 			}
 		}
 	}
