@@ -144,6 +144,8 @@ export class LetterEditor {
 		// Switching to another app blurs the field too, but it's still the one in use on the way back
 		if (!this.swap || document.activeElement === this.input) return;
 		this.savedSwap = this.#commitAndName();
+		// That tap was for leaving, so it doesn't also offer the word it landed on
+		this.#isPointing = false;
 	}
 
 	next(step: number) {
