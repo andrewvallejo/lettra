@@ -44,7 +44,7 @@ const squared = (value: number) => Math.sign(value) * Math.abs(value) ** 0.72;
 /** A loop drawn round a word in one go, running slightly past where it started. */
 export const loopAround = ({ left, right, top, bottom }: Box) => {
 	const centre = { x: (left + right) / 2, y: (top + bottom) / 2 + 1 };
-	const across = (right - left) / 2 + 6;
+	const across = (right - left) / 2 + 5;
 	const down = (bottom - top) / 2 + 4.5;
 	const steps = 28;
 	const points = Array.from({ length: steps + 1 }, (_, step) => {

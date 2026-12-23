@@ -114,7 +114,7 @@
 			{/if}
 			<button type="button" onclick={() => editor.unlink()}>Unlink</button>
 		</div>
-		<div class="write" bind:this={written} class:drawn={!isOutOfView}>
+		<div class="write" bind:this={written} class:drawn={pen.copies[0]?.[0].top < pen.view.bottom}>
 			<input
 				bind:this={editor.input}
 				value={editor.draft}

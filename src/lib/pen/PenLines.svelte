@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { cubicOut } from 'svelte/easing';
 	import { prefersReducedMotion } from 'svelte/motion';
-	import { draw, fade } from 'svelte/transition';
+	import { fade } from 'svelte/transition';
 	import type { LetterEditor } from '$lib/letter/editor.svelte';
 	import { inkOf } from '$lib/letter/letter';
 	import { TRUNK, type PenPage } from './page.svelte';
@@ -26,8 +26,7 @@
 
 	let { editor, pen, isWide, note, rule }: Props = $props();
 
-	/** The word being written, while a copy of it is on screen. */
-	const drawn = $derived(editor.swap && pen.inView.includes(true) ? editor.swap.id : -1);
+	const drawn = $derived(editor.swap?.id ?? -1);
 	const lines = $derived(pen.copies.map((boxes) => (isWide ? boxes.at(-1)! : boxes[0])));
 	const seen = $derived(lines.filter((_, index) => pen.inView[index]));
 
@@ -54,22 +53,25 @@
 	);
 	const arrow = $derived(isWide && pen.anchor ? arrowTo(note, rule, pen.anchor) : undefined);
 
-	const penIn = (node: SVGPathElement, { delay = 0, duration = 260 } = {}) =>
+	type Stroke = { delay?: number; duration?: number };
+
+	// Every path counts as one unit long, so a line that changes shape while it's drawn stays whole
+	const stroke = (duration: number, delay: number, offset: (t: number) => number) =>
 		prefersReducedMotion.current
-			? fade(node, { duration: 120 })
-			: draw(node, { delay, duration, easing: cubicOut });
+			? { duration: 120, css: (t: number) => `stroke-opacity: ${t}` }
+			: {
+					delay,
+					duration,
+					easing: cubicOut,
+					css: (t: number) => `stroke-dasharray: 1 2; stroke-dashoffset: ${offset(t)}`
+				};
+
+	const penIn = (_: SVGPathElement, { delay = 0, duration = 260 }: Stroke = {}) =>
+		stroke(duration, delay, (t) => 1.02 * (1 - t));
+
 	/** The line lifts from the input first, so it ends up in the words. */
-	const penOut = (node: SVGPathElement, { delay = 0, duration = 120 } = {}) => {
-		if (prefersReducedMotion.current) return fade(node, { duration: 120 });
-		const length = node.getTotalLength();
-		return {
-			delay,
-			duration,
-			easing: cubicOut,
-			css: (_: number, gone: number) =>
-				`stroke-dasharray: ${length} ${length + 4}; stroke-dashoffset: ${-gone * length}`
-		};
-	};
+	const penOut = (_: SVGPathElement, { delay = 0, duration = 120 }: Stroke = {}) =>
+		stroke(duration, delay, (t) => 3 - 1.02 * (1 - t));
 </script>
 
 <svg aria-hidden="true">
@@ -79,13 +81,13 @@
 		{/each}
 	{/each}
 
-	{#each pen.leftovers as { id, boxes } (`${id} ${boxes[0].left} ${boxes[0].top}`)}
+	{#each pen.leftovers as { id, boxes }, index (`${id} ${index}`)}
 		<g style:--ink={inkOf(id)}>
 			{#each boxes as box}
-				<path d={loopAround(box)} in:penIn={{ duration: 240 }} />
+				<path pathLength="1" d={loopAround(box)} in:penIn={{ duration: 240 }} />
 			{/each}
 			{#if !isWide}
-				<text x={pen.size.width - 17} y={boxes[0].bottom - 2}>?</text>
+				<text x={pen.size.width - 19} y={boxes[0].bottom - 2}>?</text>
 			{/if}
 		</g>
 	{/each}
@@ -95,23 +97,36 @@
 			<g style:--ink={inkOf(drawn)}>
 				{#if isWide}
 					{#if arrow}
-						<path d={arrow.line} in:penIn|global out:penOut|global={{ duration: 180 }} />
 						<path
+							pathLength="1"
+							d={arrow.line}
+							in:penIn|global
+							out:penOut|global={{ duration: 180 }}
+						/>
+						<path
+							pathLength="1"
 							d={arrow.head}
 							in:penIn|global={{ delay: 220, duration: 80 }}
 							out:penOut|global={{ delay: 120, duration: 60 }}
 						/>
 					{/if}
-					<path class="branch" d={span} in:penIn|global={{ delay: 80 }} out:penOut|global />
+					<path
+						pathLength="1"
+						class="branch"
+						d={span}
+						in:penIn|global={{ delay: 80 }}
+						out:penOut|global
+					/>
 				{:else if trunk}
-					<path d={trunk.below} out:fade|global={{ duration: 0 }} />
-					<path d={trunk.drawn} in:penIn|global out:penOut|global />
-					<path d={trunk.above} out:fade|global={{ duration: 0 }} />
+					<path pathLength="1" d={trunk.below} out:fade|global={{ duration: 0 }} />
+					<path pathLength="1" d={trunk.drawn} in:penIn|global out:penOut|global />
+					<path pathLength="1" d={trunk.above} out:fade|global={{ duration: 0 }} />
 				{/if}
 				{#each lines as box}
 					{#if !isWide || box !== pen.anchor}
 						{@const order = Math.max(seen.length - 1 - seen.indexOf(box), 0)}
 						<path
+							pathLength="1"
 							class="branch"
 							d={isWide ? branchFromRight(rule, box) : branchFromLeft(TRUNK, box)}
 							in:penIn|global={{ delay: 60 + Math.min(order * 30, 240) }}
