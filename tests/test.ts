@@ -6,7 +6,7 @@ test('the editor links repeated wordiables in a cover letter', async ({ page }) 
 	await expect(page).toHaveTitle('Lettra');
 
 	const editor = page.locator('#editor');
-	await expect(editor).toHaveValue(/Hit any key to clear editor and begin!$/, { timeout: 20_000 });
+	await expect(editor).toHaveValue(/hit any key to clear editor and begin!$/, { timeout: 20_000 });
 	await editor.press('Space');
 	await editor.fill('Dear \\OmniBark\\ Hirer \\OmniBark\\');
 	await expect(page.locator('.live-text .wordiable')).toHaveCount(2);
@@ -16,7 +16,7 @@ test('escaped text renders safely and inline editing can be cancelled', async ({
 	test.setTimeout(45_000);
 	await page.goto('/');
 	const editor = page.locator('#editor');
-	await expect(editor).toHaveValue(/Hit any key to clear editor and begin!$/, { timeout: 20_000 });
+	await expect(editor).toHaveValue(/hit any key to clear editor and begin!$/, { timeout: 20_000 });
 	await editor.press('Space');
 	await editor.fill('Dear \\OmniBark\\ Hirer \\OmniBark\\ <img src=x onerror=alert(1)>');
 	await expect(page.locator('.live-text .wordiable')).toHaveCount(2);
@@ -35,7 +35,7 @@ test('inline replacement updates repeated wordiables', async ({ page }) => {
 	test.setTimeout(45_000);
 	await page.goto('/');
 	const editor = page.locator('#editor');
-	await expect(editor).toHaveValue(/Hit any key to clear editor and begin!$/, { timeout: 20_000 });
+	await expect(editor).toHaveValue(/hit any key to clear editor and begin!$/, { timeout: 20_000 });
 	await editor.press('Space');
 	await editor.fill('Dear \\OmniBark\\ Hirer \\OmniBark\\');
 	await page.locator('.live-text .wordiable').first().dblclick();
@@ -51,7 +51,7 @@ test('double-clicking a repeated wordiable selects its text', async ({ page }) =
 	page.on('pageerror', (error) => errors.push(error));
 	await page.goto('/');
 	const editor = page.locator('#editor');
-	await expect(editor).toHaveValue(/Hit any key to clear editor and begin!$/, { timeout: 20_000 });
+	await expect(editor).toHaveValue(/hit any key to clear editor and begin!$/, { timeout: 20_000 });
 	await editor.press('Space');
 	await editor.fill('Dear \\OmniBark\\ Hirer \\OmniBark\\');
 	await page.locator('.live-text .wordiable').last().dblclick();
@@ -110,7 +110,7 @@ test('a long letter scrolls with the text being typed', async ({ page }) => {
 	test.setTimeout(45_000);
 	await page.goto('/');
 	const editor = page.locator('#editor');
-	await expect(editor).toHaveValue(/Hit any key to clear editor and begin!$/, { timeout: 20_000 });
+	await expect(editor).toHaveValue(/hit any key to clear editor and begin!$/, { timeout: 20_000 });
 	await editor.press('Space');
 	await editor.fill('Dear \\OmniBark\\ Hirer,\n'.repeat(40));
 	await page.keyboard.type('Sincerely');
@@ -122,4 +122,22 @@ test('a long letter scrolls with the text being typed', async ({ page }) => {
 	await page.keyboard.press('Enter');
 	await expect(wordiable).toHaveText('\\Starlight\\');
 	await expect(wordiable).toBeInViewport();
+});
+
+test.describe('on a touch screen', () => {
+	test.use({ hasTouch: true, viewport: { width: 375, height: 700 } });
+
+	test('tapping the editor clears the instructions', async ({ page }) => {
+		test.setTimeout(45_000);
+		await page.goto('/');
+		const editor = page.locator('#editor');
+		await expect(editor).toHaveValue(/hit any key to clear editor and begin!$/, {
+			timeout: 20_000
+		});
+		await page.touchscreen.tap(187, 350);
+		await expect(editor).toHaveValue('');
+		await expect(editor).toBeFocused();
+		await page.keyboard.type('Dear');
+		await expect(editor).toHaveValue('Dear');
+	});
 });

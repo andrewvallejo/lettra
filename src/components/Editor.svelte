@@ -17,16 +17,20 @@
 		}, 35);
 	};
 
-	const handleKeyDown = (event: KeyboardEvent): void => {
-		if ($instructions.active) event.preventDefault();
+	const clearInstructions = (): void => {
 		if ($instructions.active && $text.length >= $instructions.script.length) {
 			instructions.toggle();
 			text.set('');
+			textArea.focus();
 		}
 	};
 
+	const handleKeyDown = (event: KeyboardEvent): void => {
+		if ($instructions.active) event.preventDefault();
+		clearInstructions();
+	};
+
 	$: if (!$text && $instructions.active) typeInstructions();
-	$: if (!$instructions.active && textArea) textArea.focus();
 	$: if ($text) {
 		words.setWords($parsedText);
 	} else {
@@ -37,7 +41,10 @@
 
 <svelte:window on:keydown={handleKeyDown} />
 
-<div class="editor" class:inactive={$instructions.active}>
+<div class="editor">
+	{#if $instructions.active}
+		<button class="start" aria-label="Clear editor and begin" on:click={clearInstructions}></button>
+	{/if}
 	<div class="container">
 		{#if $text}
 			<p class="live-text">
@@ -83,17 +90,13 @@
 		border: 20px solid #e5e5e5;
 		border-radius: 7px;
 
-		&.inactive {
-			&::before {
-				content: '';
-				position: absolute;
-				top: 0;
-				left: 0;
-				width: 100%;
-				height: 100%;
-				z-index: 2;
-				cursor: text;
-			}
+		.start {
+			position: absolute;
+			inset: 0;
+			z-index: 2;
+			border: none;
+			background: none;
+			cursor: text;
 		}
 		label[for='editor'] {
 			position: absolute;
