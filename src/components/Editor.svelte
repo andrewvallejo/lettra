@@ -111,6 +111,8 @@
 			height: 100%;
 			border: 2.5px solid grey;
 			overflow-y: auto;
+			// Keep a double-tap from zooming the page
+			touch-action: manipulation;
 
 			.live-text {
 				z-index: 1;

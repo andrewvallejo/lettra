@@ -140,4 +140,24 @@ test.describe('on a touch screen', () => {
 		await page.keyboard.type('Dear');
 		await expect(editor).toHaveValue('Dear');
 	});
+
+	test('two quick taps rename a wordiable', async ({ page }) => {
+		test.setTimeout(45_000);
+		await page.goto('/');
+		const editor = page.locator('#editor');
+		await expect(editor).toHaveValue(/hit any key to clear editor and begin!$/, {
+			timeout: 20_000
+		});
+		await page.keyboard.press('Space');
+		await editor.fill('Dear \\OmniBark\\ Hirer \\OmniBark\\');
+		// WebKit sends two clicks for a double-tap, with no dblclick
+		const word = page.locator('.live-text .wordiable').first();
+		await word.dispatchEvent('click');
+		await word.dispatchEvent('click');
+		await expect(page.locator('.live-text input')).toBeFocused();
+		await page.keyboard.type('Nova');
+		await page.keyboard.press('Enter');
+		await page.waitForTimeout(400);
+		await expect(editor).toHaveValue('Dear \\Nova\\ Hirer \\Nova\\ ');
+	});
 });

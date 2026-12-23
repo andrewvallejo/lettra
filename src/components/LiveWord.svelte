@@ -24,7 +24,7 @@
 
 	let htmlInput: HTMLInputElement;
 
-	let clickTimer: ReturnType<typeof setTimeout>;
+	let clickTimer: ReturnType<typeof setTimeout> | undefined;
 
 	let value: string = string;
 
@@ -38,9 +38,16 @@
 		interpolate: interpolateLab
 	});
 
-	const debounce = (callback: () => void) => {
-		clearTimeout(clickTimer);
-		clickTimer = setTimeout(callback, 250);
+	// Some touch browsers never send dblclick, so a second click while the timer runs counts as one
+	const countClicks = () => {
+		if (clickTimer) {
+			handleDoubleClick();
+			return;
+		}
+		clickTimer = setTimeout(() => {
+			clickTimer = undefined;
+			handleClick();
+		}, 350);
 	};
 
 	const handleClick = () => {
@@ -62,6 +69,7 @@
 	const handleDoubleClick = () => {
 		if (type === 'wordiableCopy') return;
 		clearTimeout(clickTimer);
+		clickTimer = undefined;
 		isTextMenuActive = true;
 		selectText();
 	};
@@ -121,8 +129,7 @@
 		<span
 			role="button"
 			tabindex="0"
-			on:dblclick={handleDoubleClick}
-			on:click={() => debounce(handleClick)}
+			on:click={countClicks}
 			on:keydown={handleKeyDown}
 			style="color: {$color}"
 			class={word.type}
