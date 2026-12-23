@@ -36,8 +36,10 @@ export class LetterEditor {
 	draft = $state('');
 	pick = $state.raw<(Place & { text: string }) | null>(null);
 	input = $state<HTMLInputElement>();
-	/** A rename that was saved by tapping away from it, until the letter changes again. */
-	savedSwap = $state.raw<{ text: string; places: number } | null>(null);
+	/** The rename that was just saved, while it can be undone from the dock. */
+	savedSwap = $state.raw<{ id: number; text: string; places: number } | null>(null);
+	/** The text that was just copied, for a moment. */
+	copied = $state('');
 	/** What's left of an earlier letter that wouldn't open. */
 	unreadable = $state('');
 	isSaved = $state(true);
@@ -52,6 +54,8 @@ export class LetterEditor {
 	#view: EditorView | undefined;
 	#scroller: HTMLElement | undefined;
 	#isPointing = false;
+	#savedTimer: ReturnType<typeof setTimeout> | undefined;
+	#copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
 	mount(parent: HTMLElement, scroller: HTMLElement) {
 		const doc = loadLetter();
@@ -125,21 +129,21 @@ export class LetterEditor {
 		this.#show(opening.apply(fill(opening, places, { id, was, text: draft.trim() || text })));
 	}
 
-	/** Save the rename and go back to typing. */
+	/** Save the rename and go back to typing. Undo stays in reach for a few seconds. */
 	done() {
-		this.#commit();
+		const saved = this.#commitAndName();
 		this.#view?.focus();
 		this.reveal();
+		if (!saved || this.leftovers.length) return;
+		this.savedSwap = saved;
+		this.#savedTimer = setTimeout(() => (this.savedSwap = null), 6000);
 	}
 
 	/** Save when focus moves elsewhere in the page, and say so, since the name may be half typed. */
 	leave() {
 		// Switching to another app blurs the field too, but it's still the one in use on the way back
 		if (!this.swap || document.activeElement === this.input) return;
-		const { text: old, places } = this.swap;
-		const text = this.draft.trim() || old;
-		this.#commit();
-		if (text !== old) this.savedSwap = { text, places: places.length };
+		this.savedSwap = this.#commitAndName();
 	}
 
 	next(step: number) {
@@ -191,6 +195,18 @@ export class LetterEditor {
 		undo(this.state, (tr) => this.#save(this.state.apply(tr)));
 	}
 
+	/** Copy the letter, or some other text. The marks lift for a moment to show what was copied. */
+	async copy(text = this.text) {
+		try {
+			await navigator.clipboard.writeText(text);
+		} catch {
+			return this.#select();
+		}
+		this.copied = text;
+		clearTimeout(this.#copiedTimer);
+		this.#copiedTimer = setTimeout(() => (this.copied = ''), 1600);
+	}
+
 	discardUnreadable() {
 		discardUnreadable();
 		// It may have been taking up the room this letter needs
@@ -204,6 +220,18 @@ export class LetterEditor {
 
 	get text() {
 		return toText(this.state.doc);
+	}
+
+	/** Where some text is on screen, one box or more for each line it runs over. */
+	rectsOf({ from, to }: Place) {
+		const view = this.#view;
+		if (!view) return [];
+		const start = view.domAtPos(from, 1);
+		const end = view.domAtPos(to, -1);
+		const range = document.createRange();
+		range.setStart(start.node, start.offset);
+		range.setEnd(end.node, end.offset);
+		return [...range.getClientRects()];
 	}
 
 	/** Keep the caret, or the word being renamed, clear of the dock and keyboard. */
@@ -231,13 +259,30 @@ export class LetterEditor {
 	#start(swap: Omit<Swap, 'opening'>) {
 		this.swap = { ...swap, opening: this.state };
 		this.pick = null;
-		this.savedSwap = null;
+		this.#forgetSaved();
 		this.preview(swap.text);
+		if (swap.isNew) this.#underline(swap.id);
 		// The field has to exist before this tap ends, or a phone won't open its keyboard
 		flushSync();
 		this.input?.focus({ preventScroll: true });
 		this.input?.setSelectionRange(0, swap.text.length);
 		this.reveal();
+	}
+
+	/** Without clipboard access, leave the letter selected so it can be copied by hand. */
+	#select() {
+		const { tr, doc } = this.state;
+		this.#dispatch(tr.setSelection(TextSelection.create(doc, 1, doc.content.size - 1)));
+		this.focus();
+	}
+
+	/** Commit, and say what changed if anything did. */
+	#commitAndName() {
+		if (!this.swap) return null;
+		const { id, text: old, places } = this.swap;
+		const text = this.draft.trim() || old;
+		this.#commit();
+		return text === old ? null : { id, text, places: places.length };
 	}
 
 	#commit() {
@@ -259,12 +304,35 @@ export class LetterEditor {
 		this.#settle(id);
 	}
 
-	/** Let every copy fade from solid. A decoration would redraw the words and swallow the next click. */
+	#copiesOf(id: number) {
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return [];
+		return [...(this.#view?.dom.querySelectorAll(`[data-id="${id}"]`) ?? [])];
+	}
+
+	/** Underline each copy in turn, in reading order, so it's clear how many places joined. */
+	#underline(id: number) {
+		const copies = this.#copiesOf(id);
+		const step = Math.min(40, 400 / copies.length);
+		copies.forEach((copy, index) =>
+			copy.animate(
+				{ backgroundSize: ['0 1.5px', '100% 1.5px'] },
+				{
+					duration: 220,
+					delay: index * step,
+					easing: 'cubic-bezier(.2,.8,.2,1)',
+					fill: 'backwards'
+				}
+			)
+		);
+	}
+
+	/** Let the wash fade once the pen has lifted. A decoration would redraw the words and swallow the next click. */
 	#settle(id: number) {
-		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-		const solid = { background: 'var(--ink)', color: 'var(--paper)' };
-		for (const word of this.#view?.dom.querySelectorAll(`[data-id="${id}"]`) ?? []) {
-			word.animate([solid, { ...solid, offset: 0.3 }, {}], { duration: 900, easing: 'ease-out' });
+		for (const copy of this.#copiesOf(id)) {
+			copy.animate(
+				{ backgroundColor: ['var(--wash)', 'transparent'] },
+				{ duration: 400, delay: 180, easing: 'ease-out', fill: 'backwards' }
+			);
 		}
 	}
 
@@ -287,10 +355,15 @@ export class LetterEditor {
 		return this.#isPointing && /\p{Lu}|\p{N}|.{4}/u.test(pick.text) ? pick : null;
 	}
 
+	#forgetSaved() {
+		clearTimeout(this.#savedTimer);
+		this.savedSwap = null;
+	}
+
 	#save(state: EditorState) {
 		// The word on offer is a position in the letter, and the letter has just changed
 		this.pick = null;
-		this.savedSwap = null;
+		this.#forgetSaved();
 		this.#show(state);
 		this.isSaved = saveLetter(state.doc);
 		// Saving can turn up a letter that couldn't be read when the page opened

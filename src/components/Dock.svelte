@@ -2,25 +2,55 @@
 	import type { LetterEditor } from '$lib/letter/editor.svelte';
 	import { inkOf } from '$lib/letter/letter';
 	import { sample } from '$lib/letter/sample';
+	import type { PenPage } from '$lib/pen/page.svelte';
+	import CopyButton from './CopyButton.svelte';
 
-	type Props = { editor: LetterEditor; hasKeyboard: boolean };
+	type Props = {
+		editor: LetterEditor;
+		pen: PenPage;
+		/** On a wide screen the dock is the letter's margin, and its rows are notes beside the text. */
+		isWide: boolean;
+		hasKeyboard: boolean;
+		/** Where the pen leaves the note being written. */
+		note?: { x: number; y: number };
+	};
 
-	let { editor, hasKeyboard }: Props = $props();
+	let { editor, pen, isWide, hasKeyboard, note = $bindable({ x: 0, y: 0 }) }: Props = $props();
 
-	let notice = $state('');
-	let noticeTimer: ReturnType<typeof setTimeout>;
-	let isUnreadableShown = $state(false);
-	let unreadableField = $state<HTMLTextAreaElement>();
+	const HEADER = 64;
+	const GAP = 16;
 
-	const others = $derived(editor.wordiables.filter(({ id }) => id !== editor.swap?.id));
+	let problem = $state('');
+	let problemTimer: ReturnType<typeof setTimeout>;
+	let listHeight = $state(0);
+	let notesHeight = $state(0);
+	let written = $state<HTMLElement>();
+
 	const leftover = $derived(editor.leftovers[0]);
+	const listed = $derived(
+		isWide ? editor.wordiables : editor.wordiables.filter(({ id }) => id !== editor.swap?.id)
+	);
+	const isOutOfView = $derived(pen.copies.length > 0 && !pen.inView.includes(true));
 
-	$effect(() => unreadableField?.select());
+	// A note sits level with the line it's about, clear of the word list and the window's edges
+	const noteTop = $derived.by(() => {
+		const beside = editor.swap
+			? pen.anchor
+			: (pen.picks[0]?.[0] ?? (editor.savedSwap ? undefined : pen.leftovers[0]?.boxes[0]));
+		const highest = pen.view.top + HEADER + GAP + listHeight + GAP;
+		const lowest = pen.view.bottom - notesHeight - GAP;
+		return Math.max(highest, Math.min((beside?.top ?? 0) - 24, lowest));
+	});
 
-	const say = (text: string) => {
-		notice = text;
-		clearTimeout(noticeTimer);
-		noticeTimer = setTimeout(() => (notice = ''), 2500);
+	$effect(() => {
+		if (!isWide || !editor.swap || !written) return;
+		note = { x: written.offsetLeft - 8, y: noteTop + written.offsetTop + written.offsetHeight / 2 };
+	});
+
+	const explain = (text: string) => {
+		problem = text;
+		clearTimeout(problemTimer);
+		problemTimer = setTimeout(() => (problem = ''), 4000);
 	};
 
 	const count = (places: number) => (places === 1 ? '1 place' : `${places} places`);
@@ -29,21 +59,10 @@
 		try {
 			const text = await navigator.clipboard.readText();
 			if (text.trim()) editor.write(text);
-			else say('Your clipboard is empty');
+			else explain('Your clipboard is empty.');
 		} catch {
 			editor.focus();
-			say('Paste into the letter instead');
-		}
-	};
-
-	const copy = async (text: string) => {
-		try {
-			await navigator.clipboard.writeText(text);
-			say('Copied');
-		} catch {
-			say("Couldn't copy. Select the text instead");
-			// The letter is already on the page to select, but one that wouldn't open isn't
-			isUnreadableShown = text === editor.unreadable;
+			explain('Paste into the letter instead.');
 		}
 	};
 
@@ -61,168 +80,197 @@
 	};
 </script>
 
+{#snippet words()}
+	{#each listed as { id, text, places } (id)}
+		<button class="word" style:--ink={inkOf(id)} onclick={() => editor.open(id)}>
+			<span class="square"></span>
+			<span class="name">{text}</span>
+			<small>×{places.length}</small>
+		</button>
+	{/each}
+{/snippet}
+
+{#snippet slip(swap: NonNullable<typeof editor.swap>)}
+	<form
+		class="slip"
+		onsubmit={(event) => {
+			event.preventDefault();
+			editor.done();
+		}}
+	>
+		<div class="about">
+			{#if isOutOfView}
+				<button type="button" class="places" onclick={() => editor.reveal()}>
+					{pen.copies[0][0].top < pen.view.top ? '↑' : '↓'}
+					{count(swap.places.length)}
+				</button>
+			{:else}
+				<span class="places">{count(swap.places.length)}</span>
+			{/if}
+			{#if !isWide}
+				<div class="words">{@render words()}</div>
+			{/if}
+			<button type="button" onclick={() => editor.unlink()}>Unlink</button>
+		</div>
+		<div class="write" bind:this={written} class:drawn={!isOutOfView}>
+			<input
+				bind:this={editor.input}
+				value={editor.draft}
+				oninput={({ currentTarget }) => editor.preview(currentTarget.value)}
+				onkeydown={handleKeyDown}
+				onblur={() => editor.leave()}
+				placeholder={swap.text}
+				aria-label="Replace {swap.text} in {count(swap.places.length)}"
+				type="text"
+				enterkeyhint="done"
+				autocomplete="off"
+				autocapitalize={/^\p{Lu}/u.test(swap.text) ? 'words' : 'none'}
+				autocorrect="off"
+				spellcheck="false"
+			/>
+			{#if !isWide}
+				<button class="solid">Done</button>
+			{/if}
+		</div>
+		{#if isWide}
+			<div class="keys">
+				<button>↵ done</button>
+				<button type="button" onclick={() => editor.cancel()}>esc cancel</button>
+				{#if editor.wordiables.length > 1}
+					<button type="button" onclick={() => editor.next(1)}>tab next word</button>
+				{/if}
+			</div>
+		{/if}
+	</form>
+{/snippet}
+
+{#snippet news()}
+	{#if problem}
+		<div class="row"><p role="status">{problem}</p></div>
+	{/if}
+	{#if editor.unreadable}
+		<div class="row">
+			<p>Your last letter wouldn't open.</p>
+			<button class="solid" onclick={() => editor.copy(editor.unreadable)}>
+				{editor.copied === editor.unreadable ? 'Copied ✓' : 'Copy text'}
+			</button>
+			<button class="quiet" onclick={() => editor.discardUnreadable()}>Discard</button>
+		</div>
+	{/if}
+	{#if editor.savedSwap}
+		{@const { id, text, places } = editor.savedSwap}
+		<div class="row" style:--ink={inkOf(id)}>
+			<p>Changed in {count(places)} <b>{text}</b></p>
+			<button class="outlined" onclick={() => editor.undo()}>Undo</button>
+		</div>
+	{:else if leftover}
+		<div class="row" style:--ink={inkOf(leftover.wordiable.id)}>
+			<button class="find" onclick={() => editor.reveal(leftover)}>
+				Still says <b>{leftover.text}</b>
+			</button>
+			<button class="solid" onclick={() => editor.replaceLeftover(leftover)}>
+				Use {leftover.wordiable.text}
+			</button>
+			<button class="quiet" onclick={() => editor.keepLeftover(leftover)}>Keep</button>
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet offer(pick: NonNullable<typeof editor.pick>)}
+	<button
+		class="solid link"
+		style:--ink={editor.pickInk}
+		onclick={() => editor.link()}
+		aria-label="Link {pick.text} in {count(editor.pickCount)}"
+	>
+		<span>Link {pick.text}</span>
+		<small>×{editor.pickCount}</small>
+	</button>
+{/snippet}
+
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	class="dock"
+	class:wide={isWide}
 	class:swapping={editor.swap}
 	class:has-keyboard={hasKeyboard}
 	style:--ink={editor.swap && inkOf(editor.swap.id)}
 	onmousedown={keepFocus}
 >
-	{#if editor.swap}
-		{#if others.length}
-			<div class="row words">
-				{#each others as { id, text } (id)}
-					<button class="word" onclick={() => editor.open(id)}>{text}</button>
-				{/each}
-			</div>
-		{/if}
-		<form
-			class="row"
-			onsubmit={(event) => {
-				event.preventDefault();
-				editor.done();
-			}}
-		>
-			<div class="field">
-				<div class="about">
-					<span>In {count(editor.swap.places.length)}</span>
-					<button type="button" onclick={() => editor.unlink()}>Unlink</button>
-				</div>
-				<input
-					bind:this={editor.input}
-					value={editor.draft}
-					oninput={({ currentTarget }) => editor.preview(currentTarget.value)}
-					onkeydown={handleKeyDown}
-					onblur={() => editor.leave()}
-					placeholder={editor.swap.text}
-					aria-label="Replace {editor.swap.text} in {count(editor.swap.places.length)}"
-					type="text"
-					enterkeyhint="done"
-					autocomplete="off"
-					autocapitalize={/^\p{Lu}/u.test(editor.swap.text) ? 'words' : 'none'}
-					autocorrect="off"
-					spellcheck="false"
-				/>
-			</div>
-			<button class="solid">Done</button>
-		</form>
-	{:else}
-		{#if editor.unreadable}
-			<div class="row news">
+	{#if isWide}
+		<div class="list" bind:clientHeight={listHeight}>
+			{@render words()}
+			{#if !editor.isBlank}
 				<p>
-					<small>
-						Your last letter wouldn't open{editor.isSaved ? '.' : ", so this one isn't saved yet."}
-					</small>
+					{editor.wordiables.length
+						? 'Click a linked word to change it everywhere.'
+						: 'Click a word that changes with each job.'}
 				</p>
-				<button class="solid" onclick={() => copy(editor.unreadable)}>Copy text</button>
-				<button class="quiet" onclick={() => editor.discardUnreadable()}>Discard</button>
-			</div>
-			{#if isUnreadableShown}
-				<textarea
-					readonly
-					value={editor.unreadable}
-					aria-label="Your last letter"
-					bind:this={unreadableField}></textarea>
 			{/if}
-		{/if}
-		{#if !editor.isSaved && !editor.isBlank && !editor.unreadable}
-			<div class="row news">
-				<p role="status">
-					<small>This letter isn't saved. Copy it before you close this page.</small>
-				</p>
-			</div>
-		{/if}
-		{#if editor.isBlank}
-			<div class="row">
+		</div>
+		<div class="notes" style:top="{noteTop}px" bind:clientHeight={notesHeight}>
+			{#if editor.swap}
+				{@render slip(editor.swap)}
+			{:else}
+				{#if editor.pick}{@render offer(editor.pick)}{/if}
+				{@render news()}
+				{#if editor.isBlank}
+					<div class="row start">
+						<button class="solid" onclick={paste}>Paste letter</button>
+						<button class="quiet" onclick={() => editor.write(sample)}>Try a sample</button>
+						{#if editor.canUndo}
+							<button class="quiet" onclick={() => editor.undo()}>Undo</button>
+						{/if}
+					</div>
+				{/if}
+			{/if}
+		</div>
+	{:else if editor.swap}
+		{@render slip(editor.swap)}
+	{:else}
+		{@render news()}
+		<div class="row bar">
+			{#if editor.isBlank}
 				<button class="solid" onclick={paste}>Paste letter</button>
 				<button class="quiet" onclick={() => editor.write(sample)}>Try a sample</button>
 				{#if editor.canUndo}
 					<button class="quiet" onclick={() => editor.undo()}>Undo</button>
 				{/if}
-			</div>
-		{:else}
-			{#if editor.savedSwap}
-				<div class="row news">
-					<p class="find">
-						<small>Changed in {count(editor.savedSwap.places)}</small>
-						{editor.savedSwap.text}
-					</p>
-					<button class="quiet" onclick={() => editor.undo()}>Undo</button>
-				</div>
-			{:else if leftover}
-				<div class="row news leftover" style:--ink={inkOf(leftover.wordiable.id)}>
-					<button class="find" onclick={() => editor.reveal(leftover)}>
-						<small>Still says</small>
-						{leftover.text}
-					</button>
-					<button class="solid" onclick={() => editor.replaceLeftover(leftover)}>
-						Use {leftover.wordiable.text}
-					</button>
-					<button class="quiet" onclick={() => editor.keepLeftover(leftover)}>Keep</button>
-				</div>
-			{/if}
-			<div class="row">
+			{:else}
 				{#if editor.pick || editor.wordiables.length}
 					<div class="words">
-						{#if editor.pick}
-							<button
-								class="link"
-								style:--ink={editor.pickInk}
-								onclick={() => editor.link()}
-								aria-label="Link {editor.pick.text} in {count(editor.pickCount)}"
-							>
-								<span>Link <strong>{editor.pick.text}</strong></span>
-								<small>{editor.pickCount}</small>
-							</button>
-						{/if}
-						{#each editor.wordiables as { id, text, places } (id)}
-							<button class="word" style:--ink={inkOf(id)} onclick={() => editor.open(id)}>
-								<span>{text}</span><small>{places.length}</small>
-							</button>
-						{/each}
+						{#if editor.pick}{@render offer(editor.pick)}{/if}
+						{@render words()}
 					</div>
 				{:else}
-					<p>Pick a word that changes with each job.</p>
+					<p>Tap a word that changes with each job.</p>
 				{/if}
-				<button class="solid" onclick={() => copy(editor.text)}>Copy</button>
-			</div>
-		{/if}
+				<CopyButton {editor}>Copy</CopyButton>
+			{/if}
+		</div>
 	{/if}
-	<p class="notice" role="status">{notice}</p>
 </div>
 
 <style>
-	textarea {
-		display: block;
-		width: calc(100% - 2.5rem);
-		height: 8rem;
-		margin: 0.5rem 1.25rem;
-		border: 1px solid currentColor;
-		border-radius: 0;
-		background: none;
-		padding: 0.5rem;
-		color: inherit;
-		font: inherit;
-		font-size: 1rem;
-		resize: none;
-	}
-
-	.dock {
+	.dock:not(.wide) {
 		position: relative;
 		flex: none;
-		border-top: 2px solid var(--ink);
-		background: var(--paper);
+		border-top: 1px solid var(--hairline);
+		background: var(--slip);
 		padding-bottom: env(safe-area-inset-bottom);
-		font-size: 1rem;
 
 		&.has-keyboard {
 			padding-bottom: 0;
 		}
 
+		/* The dock turns into the slip of paper being written on */
 		&.swapping {
-			background: var(--ink);
-			color: var(--paper);
+			border-top: 2px solid var(--ink);
+			background: var(--wash);
+		}
+
+		.row + .row {
+			border-top: 1px solid var(--hairline);
 		}
 	}
 
@@ -231,92 +279,82 @@
 		align-items: center;
 		gap: 0.75rem;
 		min-height: 3.5rem;
-		padding: 0.375rem 0.75rem 0.375rem 1.25rem;
-
-		@media (min-width: 760px) {
-			padding-inline: 4.5rem;
-		}
-
-		&.news {
-			border-bottom: 1px solid #0002;
-
-			p {
-				color: var(--ink);
-			}
-		}
-
-		&.leftover {
-			color: var(--ink);
-		}
+		padding: 0.375rem 0.75rem 0.375rem var(--gutter);
 	}
 
-	.swapping .words {
-		min-height: 2.5rem;
-		padding-block: 0;
+	p,
+	.find,
+	.places,
+	.keys,
+	.about {
+		font-style: italic;
+		font-size: 0.9375rem;
+		line-height: 1.3;
+	}
+
+	p,
+	.find {
+		flex: 1;
+		min-width: 0;
+		text-align: left;
+	}
+
+	.find {
+		min-height: 2.75rem;
+	}
+
+	b {
+		display: block;
+		overflow: hidden;
+		color: var(--ink);
+		font-weight: 400;
+		font-style: normal;
+		font-size: 1.125rem;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.words {
 		display: flex;
 		flex: 1;
-		gap: 1.25rem;
+		align-items: center;
+		gap: 1.125rem;
 		min-width: 0;
 		overflow-x: auto;
 		scrollbar-width: none;
 	}
 
 	.word {
+		display: flex;
 		flex: none;
-		padding: 0.625rem 0;
-		color: var(--ink);
-
-		span {
-			border-bottom: 2px solid;
-			font-family: var(--letter);
-			font-size: 1.0625rem;
-		}
+		align-items: center;
+		gap: 0.4375rem;
+		min-height: 2.75rem;
+		font-style: normal;
+		font-size: 1.0625rem;
 
 		small {
-			margin-left: 0.375rem;
+			color: var(--quiet);
 			font-size: 0.8125rem;
 		}
-
-		.swapping & {
-			color: #fffd;
-			font-family: var(--letter);
-		}
 	}
 
-	.solid {
-		flex: none;
-		min-height: 2.75rem;
-		padding: 0 1rem;
+	.square {
+		width: 9px;
+		height: 9px;
 		background: var(--ink);
-		color: var(--paper);
-		font-weight: 600;
-
-		.swapping & {
-			background: var(--paper);
-			color: var(--ink);
-		}
 	}
 
-	.quiet {
-		flex: none;
-		min-height: 2.5rem;
-		padding: 0 0.5rem;
-		color: inherit;
+	.name {
+		color: var(--ink);
 	}
 
 	.link {
 		display: flex;
 		flex: none;
 		align-items: center;
-		gap: 0.625rem;
+		gap: 0.5rem;
 		max-width: 100%;
-		min-height: 2.75rem;
-		padding: 0 0.875rem;
-		background: var(--ink);
-		color: var(--paper);
 
 		span {
 			overflow: hidden;
@@ -326,83 +364,203 @@
 
 		small {
 			flex: none;
-			font-size: 0.875rem;
+			font-size: 0.8125rem;
 		}
 	}
 
-	.find {
-		flex: 1;
-		min-width: 0;
+	.solid {
+		max-width: 45vw;
 		overflow: hidden;
-		font-size: 1.125rem;
-		line-height: 1.3;
-		font-family: var(--letter);
-		text-align: left;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-
-		small {
-			display: block;
-			font-size: 0.875rem;
-			font-family: system-ui, sans-serif;
-		}
 	}
 
-	.field {
-		flex: 1;
-		min-width: 0;
+	.outlined {
+		flex: none;
+		min-height: 2.75rem;
+		border: 1px solid var(--ink);
+		padding: 0 1rem;
+		color: var(--ink);
+	}
+
+	.quiet {
+		flex: none;
+		min-height: 2.75rem;
+		padding: 0 0.5rem;
+	}
+
+	.slip {
+		padding: 0 0.75rem 0.375rem var(--gutter);
 	}
 
 	.about {
 		display: flex;
-		justify-content: space-between;
 		align-items: center;
-		color: #fffd;
-		font-size: 0.875rem;
+		gap: 1rem;
+		height: 2.5rem;
 
-		button {
-			margin: -0.5rem -0.5rem -0.75rem;
-			padding: 0.75rem 0.5rem;
+		> button {
+			flex: none;
+			min-height: 2.75rem;
+			padding: 0 0.5rem;
+			color: inherit;
+			font-style: inherit;
+			font-size: inherit;
 		}
+
+		.places {
+			flex: none;
+			padding-left: 0;
+		}
+	}
+
+	.write {
+		display: flex;
+		position: relative;
+		align-items: center;
+		gap: 0.75rem;
+	}
+
+	/* The end of the pen line: down the left edge and along under the word being written */
+	.dock:not(.wide) .write.drawn::before {
+		position: absolute;
+		top: -2.625rem;
+		bottom: 0.25rem;
+		left: calc(var(--trunk) - var(--gutter) - 0.75px);
+		width: calc(var(--gutter) - var(--trunk) + 2px);
+		border-bottom: 1.5px solid var(--ink);
+		border-left: 1.5px solid var(--ink);
+		border-bottom-left-radius: 7px;
+		content: '';
+		pointer-events: none;
 	}
 
 	input {
+		flex: 1;
 		width: 100%;
+		min-width: 0;
+		height: 2.75rem;
 		border: none;
-		border-bottom: 2px solid;
 		border-radius: 0;
 		outline: none;
-		background: none;
-		color: inherit;
-		font-size: 1.375rem;
-		line-height: 1.4;
-		font-family: var(--letter);
+		background: linear-gradient(var(--ink) 0 0) 0 calc(100% - 0.125rem) / 100% 1.5px no-repeat;
+		color: var(--ink);
+		font-size: 1.75rem;
+		line-height: 1;
+		font-family: var(--pen);
+		caret-color: var(--text);
 
 		&::placeholder {
-			color: #fff9;
+			color: var(--ink);
+			opacity: 0.45;
 		}
 
 		&::selection {
-			background: #fff4;
+			background: color-mix(in srgb, var(--ink) 22%, transparent);
 		}
 	}
 
-	p {
-		flex: 1;
-		color: var(--quiet);
-	}
-
-	.notice {
+	/* On a wide screen: the margin beside the letter */
+	.wide {
 		position: absolute;
-		right: 0.75rem;
-		bottom: calc(100% + 0.75rem);
-		padding: 0.5rem 0.75rem;
-		background: #15171c;
-		color: var(--paper);
+		top: 0;
+		bottom: 0;
+		left: calc(var(--rule) + 1.5rem);
+		width: 15rem;
 		pointer-events: none;
 
-		&:empty {
-			display: none;
+		button,
+		input {
+			pointer-events: auto;
+		}
+
+		.list {
+			position: sticky;
+			top: calc(4rem + 1rem);
+			margin-top: 3.25rem;
+
+			p {
+				padding-top: 0.625rem;
+				color: var(--quiet);
+			}
+
+			.word + p {
+				margin-top: 0.625rem;
+				border-top: 1px solid var(--hairline);
+			}
+		}
+
+		.word {
+			min-height: 2.25rem;
+		}
+
+		.notes {
+			position: absolute;
+			width: 100%;
+		}
+
+		.row {
+			flex-wrap: wrap;
+			gap: 0.5rem 0.75rem;
+			min-height: 0;
+			padding: 0.5rem 0;
+		}
+
+		.row p,
+		.find {
+			flex-basis: 100%;
+		}
+
+		.quiet:first-of-type {
+			padding-left: 0.5rem;
+		}
+
+		.solid {
+			max-width: 100%;
+		}
+
+		.slip {
+			padding: 0;
+		}
+
+		.about {
+			height: 1.75rem;
+		}
+
+		input {
+			height: 3.25rem;
+			font-size: 2.125rem;
+		}
+
+		.keys {
+			display: flex;
+			gap: 0.875rem;
+			color: var(--quiet);
+			font-size: 0.8125rem;
+			white-space: nowrap;
+
+			button {
+				padding: 0.5rem 0;
+				font-style: inherit;
+				font-size: inherit;
+			}
+		}
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.dock:not(.wide) .slip {
+			animation: rise 200ms var(--ease);
+		}
+
+		.dock:not(.wide) .row {
+			animation: rise 160ms var(--ease);
+		}
+	}
+
+	@keyframes rise {
+		from {
+			opacity: 0;
+			transform: translateY(6px);
 		}
 	}
 </style>

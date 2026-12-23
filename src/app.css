@@ -1,30 +1,41 @@
 :root {
-	--paper: #fff;
-	--desk: #d5d9df;
-	--ink: #15171c;
-	--quiet: #5c626d;
+	color-scheme: light;
 
-	/* The seven wordiable colors, in rainbow order since 2022 */
-	--ink-0: #c2203a;
-	--ink-1: #b34a00;
-	--ink-2: #7d5c00;
-	--ink-3: #1d7044;
-	--ink-4: #1c5cc2;
-	--ink-5: #4b3cb8;
-	--ink-6: #93298c;
+	--paper: #f6efe3;
+	--slip: #ede4d3;
+	--text: #231c17;
+	--ink: var(--text);
+	--quiet: #665c51;
+	--hairline: #231c1729;
 
-	--letter: ui-serif, 'New York', Charter, 'Iowan Old Style', Georgia, serif;
-	--type: 'Courier New', Courier, monospace;
-	font-family:
-		system-ui,
-		-apple-system,
-		'Segoe UI',
-		Roboto,
-		sans-serif;
+	/* The seven wordiable inks, in rainbow order since 2022 */
+	--ink-0: #b3213d;
+	--ink-1: #9c4308;
+	--ink-2: #7a5a00;
+	--ink-3: #1e6a48;
+	--ink-4: #1f58a6;
+	--ink-5: #4b3f9e;
+	--ink-6: #8b2c7c;
+
+	/* Type is what the page says. The pen is what you're writing on it. */
+	--type: Newsreader, ui-serif, Georgia, serif;
+	--pen: 'Nothing You Could Do', 'Bradley Hand', cursive;
+
+	--gutter: 1.25rem;
+	--trunk: 9px;
+	--rule: 41.25rem;
+	--ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+	font-size: 100%;
+	font-family: var(--type);
 	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
 }
 
 * {
+	/* Worked out again on every element, so it follows the nearest ink */
+	--wash: color-mix(in srgb, var(--ink) 10%, var(--paper));
+
 	box-sizing: border-box;
 	margin: 0;
 	padding: 0;
@@ -36,16 +47,31 @@ body {
 	overflow: hidden;
 	overscroll-behavior: none;
 	background: var(--paper);
-	color: var(--ink);
+	color: var(--text);
 }
 
 button {
 	border: none;
+	border-radius: 2px;
 	background: none;
 	color: inherit;
 	font: inherit;
+	font-size: 1.0625rem;
 	cursor: pointer;
 	touch-action: manipulation;
+	transition: opacity 80ms linear;
+
+	&:active {
+		opacity: 0.7;
+	}
+
+	&.solid {
+		flex: none;
+		min-height: 2.75rem;
+		padding: 0 1rem;
+		background: var(--ink);
+		color: var(--paper);
+	}
 }
 
 :focus-visible {
@@ -53,8 +79,8 @@ button {
 	outline-offset: 2px;
 }
 
-@media (min-width: 760px) {
-	body {
-		background: var(--desk);
+@media (max-width: 340px) {
+	:root {
+		--gutter: 1rem;
 	}
 }
