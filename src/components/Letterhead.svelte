@@ -71,7 +71,7 @@
 		display: none;
 	}
 
-	@media (min-width: 960px) {
+	@media (min-width: 1000px) {
 		header {
 			position: sticky;
 			z-index: 2;

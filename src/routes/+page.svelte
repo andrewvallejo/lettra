@@ -14,7 +14,7 @@
 
 	const editor = new LetterEditor();
 	const pen = new PenPage(editor);
-	const wide = new MediaQuery('min-width: 960px');
+	const wide = new MediaQuery('min-width: 1000px');
 
 	let letter: HTMLElement;
 	let sheet: HTMLElement;
@@ -74,6 +74,7 @@
 				{#if editor.isBlank}
 					<div class="invitation" aria-hidden="true" out:fade={{ duration: 120 }}>
 						<svg viewBox="0 0 60 80">
+							<path class="caret" d="M5 -28V-4" />
 							<path d="M44 66C22 62 6 44 5 8" />
 							<path d="M0 15L5 7L12 14" />
 						</svg>
@@ -139,7 +140,6 @@
 			padding-bottom: 3px;
 			background: linear-gradient(var(--ink) 0 0) 0 100% / 100% 1.5px no-repeat;
 			color: var(--ink);
-			white-space: pre-wrap;
 			-webkit-box-decoration-break: clone;
 			box-decoration-break: clone;
 			cursor: pointer;
@@ -182,8 +182,8 @@
 
 		svg {
 			position: absolute;
-			bottom: 0.875rem;
-			left: -3.125rem;
+			top: -2.875rem;
+			left: -3.3125rem;
 			width: 60px;
 			height: 80px;
 			overflow: visible;
@@ -196,17 +196,31 @@
 			stroke-linecap: round;
 			stroke-linejoin: round;
 		}
+
+		.caret {
+			stroke: var(--text);
+			stroke-linecap: butt;
+		}
+	}
+
+	/* The real caret takes over once the letter has focus */
+	.letter:focus ~ .invitation .caret {
+		opacity: 0;
 	}
 
 	@media (max-width: 340px) {
 		.invitation {
 			left: 3.75rem;
 			font-size: 1.375rem;
+
+			svg {
+				left: -3.0625rem;
+			}
 		}
 	}
 
 	/* On a tablet, keep lines a comfortable length */
-	@media (min-width: 640px) and (max-width: 959.9px) {
+	@media (min-width: 640px) and (max-width: 999.9px) {
 		main {
 			left: 50%;
 			width: 40rem;
@@ -214,7 +228,7 @@
 		}
 	}
 
-	@media (min-width: 960px) {
+	@media (min-width: 1000px) {
 		.sheet {
 			width: 57.75rem;
 			margin: 0 auto;
@@ -242,6 +256,10 @@
 			top: 8.25rem;
 			left: 3.25rem;
 			font-size: 2.125rem;
+
+			svg {
+				left: -3.5rem;
+			}
 		}
 	}
 </style>

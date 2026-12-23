@@ -22,7 +22,7 @@
 			>
 				{strays}
 				<svg viewBox="0 0 20 20" aria-hidden="true">
-					<path d={loopAround({ left: 9, right: 11, top: 6, bottom: 13 })} />
+					<path d={loopAround({ left: 4, right: 16, top: 6, bottom: 13 })} />
 				</svg>
 			</span>
 		{/if}

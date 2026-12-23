@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { cubicOut } from 'svelte/easing';
+	import { quadInOut } from 'svelte/easing';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { fade } from 'svelte/transition';
 	import type { LetterEditor } from '$lib/letter/editor.svelte';
@@ -12,7 +12,8 @@
 		branchFromRight,
 		laneOf,
 		loopAround,
-		underlineOf
+		underlineOf,
+		wideLaneOf
 	} from './strokes';
 
 	type Props = {
@@ -49,7 +50,7 @@
 		};
 	});
 	const span = $derived(
-		seen.length > 1 ? `M${rule} ${laneOf(seen[0])}V${laneOf(seen.at(-1)!)}` : ''
+		seen.length > 1 ? `M${rule} ${wideLaneOf(seen[0])}V${wideLaneOf(seen.at(-1)!)}` : ''
 	);
 	const arrow = $derived(isWide && pen.anchor ? arrowTo(note, rule, pen.anchor) : undefined);
 
@@ -62,19 +63,19 @@
 			: {
 					delay,
 					duration,
-					easing: cubicOut,
+					easing: quadInOut,
 					css: (t: number) => `stroke-dasharray: 1 2; stroke-dashoffset: ${offset(t)}`
 				};
 
-	const penIn = (_: SVGPathElement, { delay = 0, duration = 260 }: Stroke = {}) =>
+	const penIn = (_: SVGPathElement, { delay = 0, duration = 420 }: Stroke = {}) =>
 		stroke(duration, delay, (t) => 1.02 * (1 - t));
 
 	/** The line lifts from the input first, so it ends up in the words. */
-	const penOut = (_: SVGPathElement, { delay = 0, duration = 120 }: Stroke = {}) =>
+	const penOut = (_: SVGPathElement, { delay = 0, duration = 160 }: Stroke = {}) =>
 		stroke(duration, delay, (t) => 3 - 1.02 * (1 - t));
 </script>
 
-<svg aria-hidden="true">
+<svg aria-hidden="true" class:wide={isWide}>
 	{#each pen.picks as boxes}
 		{#each boxes as box}
 			<path class="pick" d="M{box.left} {underlineOf(box)}H{box.right}" />
@@ -101,13 +102,13 @@
 							pathLength="1"
 							d={arrow.line}
 							in:penIn|global
-							out:penOut|global={{ duration: 180 }}
+							out:penOut|global={{ duration: 240 }}
 						/>
 						<path
 							pathLength="1"
 							d={arrow.head}
-							in:penIn|global={{ delay: 220, duration: 80 }}
-							out:penOut|global={{ delay: 120, duration: 60 }}
+							in:penIn|global={{ delay: 380, duration: 100 }}
+							out:penOut|global={{ delay: 180, duration: 60 }}
 						/>
 					{/if}
 					<path
@@ -129,8 +130,8 @@
 							pathLength="1"
 							class="branch"
 							d={isWide ? branchFromRight(rule, box) : branchFromLeft(TRUNK, box)}
-							in:penIn|global={{ delay: 60 + Math.min(order * 30, 240) }}
-							out:penOut|global={{ delay: 60 }}
+							in:penIn|global={{ delay: 120 + Math.min(order * 60, 300), duration: 300 }}
+							out:penOut|global={{ delay: 80 }}
 						/>
 					{/if}
 				{/each}
@@ -159,6 +160,12 @@
 
 	.branch {
 		opacity: 0.7;
+	}
+
+	/* These cross the whole line of text, so they stay fainter than the underlines above them */
+	.wide .branch {
+		stroke-width: 1;
+		opacity: 0.45;
 	}
 
 	.pick {

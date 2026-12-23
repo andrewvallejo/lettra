@@ -11,7 +11,8 @@ const path = (parts: TemplateStringsArray, ...values: number[]) =>
 
 /** Where a word's underline sits, and the clear strip below it that a line can run along. */
 export const underlineOf = ({ bottom }: Box) => bottom + 2.25;
-export const laneOf = ({ bottom }: Box) => bottom + 5.5;
+export const laneOf = ({ bottom }: Box) => bottom + 6;
+export const wideLaneOf = ({ bottom }: Box) => bottom + 7;
 
 /** From the trunk in the left margin, along the strip under the text, up into the word's underline. */
 export const branchFromLeft = (trunk: number, box: Box) => {
@@ -24,13 +25,13 @@ export const branchFromLeft = (trunk: number, box: Box) => {
 
 /** From the rule beside the right margin, back along the line to the end of the word. */
 export const branchFromRight = (rule: number, box: Box) => {
-	const lane = laneOf(box);
+	const lane = wideLaneOf(box);
 	return path`M${rule} ${lane}H${box.right + 9}Q${box.right + 3} ${lane} ${box.right} ${underlineOf(box)}`;
 };
 
 /** From a note in the margin to just under the end of the word it's about. */
 export const arrowTo = (from: { x: number; y: number }, rule: number, box: Box) => {
-	const lane = laneOf(box) + 1;
+	const lane = wideLaneOf(box);
 	const tip = { x: box.right + 5, y: lane - 1 };
 	const line = path`M${from.x} ${from.y}C${from.x - 26} ${from.y} ${rule + 8} ${lane + (from.y - lane) * 0.15} ${rule - 14} ${lane}`;
 	const reach = rule - 14 > tip.x + 6 ? path`H${tip.x}` : path`L${tip.x} ${tip.y}`;
@@ -44,7 +45,7 @@ const squared = (value: number) => Math.sign(value) * Math.abs(value) ** 0.72;
 /** A loop drawn round a word in one go, running slightly past where it started. */
 export const loopAround = ({ left, right, top, bottom }: Box) => {
 	const centre = { x: (left + right) / 2, y: (top + bottom) / 2 + 1 };
-	const across = (right - left) / 2 + 5;
+	const across = (right - left) / 2 + 2.5;
 	const down = (bottom - top) / 2 + 4.5;
 	const steps = 28;
 	const points = Array.from({ length: steps + 1 }, (_, step) => {
