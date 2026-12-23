@@ -1,46 +1,89 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-test('the editor links repeated wordiables in a cover letter', async ({ page }) => {
-	test.setTimeout(45_000);
+const paragraph = 'I am applying for the doctor role at OmniBark because I follow the work there.';
+const longLetter = ['Dear OmniBark,', ...Array(20).fill(paragraph), 'Thank you, Andrew'].join(
+	'\n\n'
+);
+
+const editorIn = (page: Page) => page.getByRole('textbox', { name: 'Cover letter' });
+
+const pasteLetter = async (page: Page, letter: string) => {
 	await page.goto('/');
-	await expect(page).toHaveTitle('Lettra');
+	await page.getByRole('button', { name: 'Paste letter' }).waitFor();
+	await editorIn(page).evaluate((editor, text) => {
+		const clipboardData = new DataTransfer();
+		clipboardData.setData('text/plain', text);
+		editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }));
+	}, letter);
+};
 
-	const editor = page.locator('#editor');
-	await expect(editor).toHaveValue(/Hit any key to clear editor and begin!$/, { timeout: 20_000 });
-	await editor.press('Space');
-	await editor.fill('Dear \\OmniBark\\ Hirer \\OmniBark\\');
-	await expect(page.locator('button.wordiable')).toHaveCount(2);
+const linkFirst = async (page: Page, word: string) => {
+	await page.getByText(word).first().scrollIntoViewIfNeeded();
+	const place = await editorIn(page).evaluate((editor, text) => {
+		const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+		while (walker.nextNode()) {
+			const node = walker.currentNode as Text;
+			const start = node.data.indexOf(text);
+			if (start === -1) continue;
+			const range = document.createRange();
+			range.setStart(node, start);
+			range.setEnd(node, start + text.length);
+			const { x, y, width, height } = range.getBoundingClientRect();
+			return { x: x + width / 2, y: y + height / 2 };
+		}
+		throw new Error(`${text} isn't in the letter`);
+	}, word);
+	await page.touchscreen.tap(place.x, place.y);
+	await page.getByRole('button', { name: `Link ${word}` }).tap();
+};
+
+test.use({ hasTouch: true, viewport: { width: 390, height: 700 } });
+
+test('nothing blocks typing when the app opens', async ({ page }) => {
+	await page.goto('/');
+	await page.getByRole('button', { name: 'Paste letter' }).waitFor();
+	await editorIn(page).tap();
+	await page.keyboard.type('Dear Dana,');
+	await expect(editorIn(page)).toHaveText('Dear Dana,');
 });
 
-test('escaped text renders safely and inline editing can be cancelled', async ({ page }) => {
-	test.setTimeout(45_000);
-	await page.goto('/');
-	const editor = page.locator('#editor');
-	await expect(editor).toHaveValue(/Hit any key to clear editor and begin!$/, { timeout: 20_000 });
-	await editor.press('Space');
-	await editor.fill('Dear \\OmniBark\\ Hirer \\OmniBark\\ <img src=x onerror=alert(1)>');
-	await expect(page.locator('button.wordiable')).toHaveCount(2);
-	await expect(page.locator('.live-text img')).toHaveCount(0);
-	await page.locator('button.wordiable').first().dblclick();
-	const input = page.locator('.live-text input');
-	await expect(input).toBeVisible();
-	await input.fill('Starlight');
-	await input.press('Escape');
-	await expect(editor).toHaveValue(
-		'Dear \\OmniBark\\ Hirer \\OmniBark\\ <img src=x onerror=alert(1)>'
-	);
+for (const which of ['first', 'last'] as const) {
+	test(`renaming the ${which} copy in a long letter updates them all`, async ({ page }) => {
+		await pasteLetter(page, longLetter);
+		await linkFirst(page, 'OmniBark');
+		await page.keyboard.press('Enter');
+
+		const words = page.locator('.wordiable');
+		await expect(words).toHaveCount(21);
+		await words[which]().tap();
+		await page.keyboard.type('Nova');
+		await page.keyboard.press('Enter');
+		await expect(editorIn(page)).toBeFocused();
+		await page.keyboard.type(' now');
+
+		await expect(words).toHaveText(Array(21).fill('Nova'));
+		await expect(editorIn(page)).not.toContainText('OmniBark');
+		await expect(editorIn(page)).toContainText('Nova now');
+		await expect(words[which]()).toBeInViewport();
+	});
+}
+
+test('an old name left behind is pointed out', async ({ page }) => {
+	await pasteLetter(page, 'Dear Flamingo,\nI still have the flamingo sticker.');
+	await linkFirst(page, 'Flamingo');
+	await page.keyboard.type('Nova');
+	await page.keyboard.press('Enter');
+
+	await expect(page.locator('.letter .leftover')).toHaveText('flamingo');
+	await page.getByRole('button', { name: 'Use Nova' }).tap();
+	await expect(editorIn(page)).toHaveText('Dear Nova,I still have the Nova sticker.');
+	await expect(page.locator('.letter .leftover')).toHaveCount(0);
 });
 
-test('inline replacement updates repeated wordiables', async ({ page }) => {
-	test.setTimeout(45_000);
-	await page.goto('/');
-	const editor = page.locator('#editor');
-	await expect(editor).toHaveValue(/Hit any key to clear editor and begin!$/, { timeout: 20_000 });
-	await editor.press('Space');
-	await editor.fill('Dear \\OmniBark\\ Hirer \\OmniBark\\');
-	await page.locator('button.wordiable').first().dblclick();
-	const input = page.locator('.live-text input');
-	await input.fill('Starlight');
-	await input.press('Enter');
-	await expect(editor).toHaveValue('Dear \\Starlight\\ Hirer \\Starlight\\ ');
+test('the letter is still there after a reload', async ({ page }) => {
+	await pasteLetter(page, 'Dear OmniBark,\nThank you, OmniBark.');
+	await linkFirst(page, 'OmniBark');
+	await page.keyboard.press('Enter');
+	await page.reload();
+	await expect(page.locator('.wordiable')).toHaveText(['OmniBark', 'OmniBark']);
 });

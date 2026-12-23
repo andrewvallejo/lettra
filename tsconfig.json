@@ -13,13 +13,9 @@
 		"module": "esnext",
 		"types": ["node", "svelte", "$app/types", "vite/client"],
 		"paths": {
-			"$stores/*": ["./src/stores/*"],
 			"$components/*": ["./src/components/*"],
-			"$text/*": ["./src/components/editor/text/*"],
 			"$lib": ["./src/lib"],
-			"$lib/*": ["./src/lib/*"],
-			"$types": ["./src/types.d.ts"],
-			"$editor/*": ["./src/lib/editor/*"]
+			"$lib/*": ["./src/lib/*"]
 		}
 	},
 	"include": ["src/**/*.d.ts", "src/**/*.ts", "src/**/*.js", "src/**/*.svelte"]
