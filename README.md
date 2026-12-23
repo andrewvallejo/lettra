@@ -69,22 +69,38 @@
 
 ## Installation
 
-You can visit [Lettra's website](https://lettra.vercel.app) or clone the repo.
+You can visit [Lettra's website](https://lettra.vercel.app) or clone the repo. You'll need [Node 22](https://nodejs.org) and the npm that comes with it.
 
-1. Clone the repo and update the dependency with your preferred package manager. <sub>(_yarn, pnpm, etc._)</sub>
+1. Clone the repo and install the dependencies.
 
-   ```jsx
-   git clone
-   npm install
+   ```bash
+   git clone https://github.com/andrewvallejo/lettra.git
+   cd lettra
+   npm ci
    ```
 
 2. Run the development environment to start the server.
 
-   ```jsx
+   ```bash
    npm run dev
    ```
 
 3. Once started, visit [localhost:3000](http://localhost:3000) on your browser.
+
+### Checks
+
+```bash
+npm run check
+npm run lint
+npm run build
+```
+
+The tests run in Chromium. Install it once, then run them. They build and serve the app on their own.
+
+```bash
+npx playwright install chromium
+npm test
+```
 
 ## Usage
 
