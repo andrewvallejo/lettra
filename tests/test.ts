@@ -58,6 +58,8 @@ test('double-clicking a repeated wordiable selects its text', async ({ page }) =
 	await expect(page.locator('.live-text input')).toBeFocused();
 	await page.keyboard.type('Starlight');
 	await page.keyboard.press('Enter');
+	// Outlast the click timer, which could undo a quick save
+	await page.waitForTimeout(400);
 	await expect(editor).toHaveValue('Dear \\Starlight\\ Hirer \\Starlight\\ ');
 	await expect(editor).toBeFocused();
 	await page.keyboard.type('team');

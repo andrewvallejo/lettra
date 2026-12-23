@@ -9,7 +9,7 @@
 	import { cleanText, text as textStore } from '$stores/text';
 	import type { Word } from '$types';
 	import { interpolateLab } from 'd3-interpolate';
-	import { tick } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
 	import { tweened, type Tweened } from 'svelte/motion';
 
 	export let word: Word;
@@ -20,11 +20,11 @@
 
 	let flippedWord: string = flipWord(string, type);
 
-	let isSelected: boolean = false;
-
 	let isTextMenuActive: boolean = false;
 
 	let htmlInput: HTMLInputElement;
+
+	let clickTimer: ReturnType<typeof setTimeout>;
 
 	let value: string = string;
 
@@ -39,11 +39,8 @@
 	});
 
 	const debounce = (callback: () => void) => {
-		setTimeout(() => {
-			if (!isSelected) {
-				callback();
-			}
-		}, 250);
+		clearTimeout(clickTimer);
+		clickTimer = setTimeout(callback, 250);
 	};
 
 	const handleClick = () => {
@@ -64,14 +61,9 @@
 
 	const handleDoubleClick = () => {
 		if (type === 'wordiableCopy') return;
-		isSelected = true;
+		clearTimeout(clickTimer);
 		isTextMenuActive = true;
 		selectText();
-		setTimeout(() => {
-			if (isSelected) {
-				isSelected = false;
-			}
-		}, 250);
 	};
 
 	// The input only exists once Svelte swaps it in for the word
@@ -94,17 +86,17 @@
 			});
 			textStore.set(reverseParseText(splitted.join(' ')));
 			isTextMenuActive = false;
-			isSelected = false;
 			textArea.focus({ preventScroll: true });
 			textArea.setSelectionRange($textStore.length, $textStore.length);
 		} else if (event.key === 'Escape') {
 			event.preventDefault();
 			isTextMenuActive = false;
-			isSelected = false;
 			textArea.focus({ preventScroll: true });
 			textArea.setSelectionRange($textStore.length, $textStore.length);
 		}
 	};
+
+	onDestroy(() => clearTimeout(clickTimer));
 
 	$: color.set(word.color);
 	$: if (type === 'word') {
