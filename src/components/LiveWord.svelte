@@ -9,6 +9,7 @@
 	import { cleanText, text as textStore } from '$stores/text';
 	import type { Word } from '$types';
 	import { interpolateLab } from 'd3-interpolate';
+	import { tick } from 'svelte';
 	import { tweened, type Tweened } from 'svelte/motion';
 
 	export let word: Word;
@@ -22,8 +23,6 @@
 	let isSelected: boolean = false;
 
 	let isTextMenuActive: boolean = false;
-
-	let button: HTMLSpanElement;
 
 	let htmlInput: HTMLInputElement;
 
@@ -61,7 +60,7 @@
 		if (type === 'wordiableCopy') return;
 		isSelected = true;
 		isTextMenuActive = true;
-		if (htmlInput) selectText();
+		selectText();
 		setTimeout(() => {
 			if (isSelected) {
 				isSelected = false;
@@ -69,18 +68,11 @@
 		}, 250);
 	};
 
-	const handleFocus = () => {
-		setTimeout(() => {
-			button.focus();
-		}, 0);
-	};
-
-	const selectText = () => {
-		let start = $cleanText.indexOf(string);
-		let end = start + string.length;
-		textArea.focus();
-		textArea.setSelectionRange(start + 1, end - 1);
-		htmlInput.setSelectionRange(start + 1, end - 1);
+	// The input only exists once Svelte swaps it in for the button
+	const selectText = async () => {
+		await tick();
+		htmlInput.focus();
+		htmlInput.select();
 	};
 
 	const handleInput = (event: KeyboardEvent) => {
@@ -97,11 +89,13 @@
 			textStore.set(reverseParseText(splitted.join(' ')));
 			isTextMenuActive = false;
 			isSelected = false;
+			textArea.focus();
 			textArea.setSelectionRange($textStore.length, $textStore.length);
 		} else if (event.key === 'Escape') {
 			event.preventDefault();
 			isTextMenuActive = false;
 			isSelected = false;
+			textArea.focus();
 			textArea.setSelectionRange($textStore.length, $textStore.length);
 		}
 	};
@@ -131,8 +125,6 @@
 			on:click={() => debounce(handleClick)}
 			style="color: {$color}"
 			class={word.type}
-			bind:this={button}
-			on:focus={handleFocus}
 		>
 			{#if word.isWordiable}
 				<div style="color: {$color};">

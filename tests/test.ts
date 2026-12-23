@@ -44,3 +44,23 @@ test('inline replacement updates repeated wordiables', async ({ page }) => {
 	await input.press('Enter');
 	await expect(editor).toHaveValue('Dear \\Starlight\\ Hirer \\Starlight\\ ');
 });
+
+test('double-clicking a repeated wordiable selects its text', async ({ page }) => {
+	test.setTimeout(45_000);
+	const errors: Error[] = [];
+	page.on('pageerror', (error) => errors.push(error));
+	await page.goto('/');
+	const editor = page.locator('#editor');
+	await expect(editor).toHaveValue(/Hit any key to clear editor and begin!$/, { timeout: 20_000 });
+	await editor.press('Space');
+	await editor.fill('Dear \\OmniBark\\ Hirer \\OmniBark\\');
+	await page.locator('button.wordiable').last().dblclick();
+	await expect(page.locator('.live-text input')).toBeFocused();
+	await page.keyboard.type('Starlight');
+	await page.keyboard.press('Enter');
+	await expect(editor).toHaveValue('Dear \\Starlight\\ Hirer \\Starlight\\ ');
+	await expect(editor).toBeFocused();
+	await page.keyboard.type('team');
+	await expect(editor).toHaveValue('Dear \\Starlight\\ Hirer \\Starlight\\ team');
+	expect(errors).toEqual([]);
+});

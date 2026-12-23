@@ -154,6 +154,12 @@
 				resize: none;
 				background: eggshell;
 				caret-color: black;
+
+				// Keep selected text hidden so it doesn't show behind the live text
+				&::selection {
+					color: transparent;
+					background: highlight;
+				}
 			}
 		}
 	}
