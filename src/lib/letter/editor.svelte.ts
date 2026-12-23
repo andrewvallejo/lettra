@@ -88,15 +88,18 @@ export class LetterEditor {
 					click: (view, event) => {
 						const target = event.target as Element;
 						const word = target.closest<HTMLElement>('.wordiable');
-						if (word && !target.closest('.active'))
-							this.open(Number(word.dataset.id), view.posAtDOM(word, 0));
+						if (word) {
+							if (!target.closest('.active'))
+								this.open(Number(word.dataset.id), view.posAtDOM(word, 0));
+						} else if (!this.pick && view.state.selection.empty) {
+							// Tapping where the caret already is doesn't move it, but still offers the word
+							const tapped = this.#stateAt(event);
+							if (tapped) this.pick = this.#pickFor(tapped);
+						}
 					},
-					dblclick: (view, event) => {
-						const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
-						if (!at || this.swap) return;
-						const { tr } = view.state;
-						const word = view.state.apply(tr.setSelection(TextSelection.create(tr.doc, at.pos)));
-						this.link(pickFrom(word));
+					dblclick: (_view, event) => {
+						const tapped = this.#stateAt(event);
+						if (tapped && !this.swap) this.link(pickFrom(tapped));
 					}
 				}
 			}
@@ -336,6 +339,14 @@ export class LetterEditor {
 				{ duration: 400, delay: 180, easing: 'ease-out', fill: 'backwards' }
 			);
 		}
+	}
+
+	/** The letter with the caret where someone tapped. */
+	#stateAt({ clientX, clientY }: MouseEvent) {
+		const at = this.#view?.posAtCoords({ left: clientX, top: clientY });
+		if (!at) return;
+		const { tr } = this.state;
+		return this.state.apply(tr.setSelection(TextSelection.create(tr.doc, at.pos)));
 	}
 
 	#dispatch(tr: Transaction) {
