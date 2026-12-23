@@ -27,21 +27,43 @@ export const wordiablesIn = (doc: Node): Wordiable[] => {
 	return [...found.values()];
 };
 
-/** Unlinked mentions of some text. Whole words with the same case, unless `loose`. */
-export const findPlain = (doc: Node, text: string, loose = false): Place[] => {
+const LETTER = '[\\p{L}\\p{M}\\p{N}]';
+
+const isShortName = (text: string) => text.length < 4 && /\p{Lu}/u.test(text);
+
+/**
+ * Every whole-word mention of some text. `loose` ignores case and allows a plural, so "doctors"
+ * still mentions "Doctor". Short names keep their case, so "it" doesn't mention "IT".
+ */
+export const findText = (doc: Node, text: string, loose = false): Place[] => {
+	const escaped = text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+	const end = loose ? `(?=s?(?!${LETTER}))` : `(?!${LETTER})`;
+	const flags = loose && !isShortName(text) ? 'giu' : 'gu';
+	const mention = new RegExp(`(?<!${LETTER})${escaped}${end}`, flags);
+
 	const places: Place[] = [];
-	const needle = loose ? text.toLowerCase() : text;
 	doc.forEach((line, offset) => {
-		const content = loose ? line.textContent.toLowerCase() : line.textContent;
-		let at = content.indexOf(needle);
-		for (; at !== -1; at = content.indexOf(needle, at + needle.length)) {
-			const end = at + needle.length;
-			if (!loose && (isWordChar(content[at - 1]) || isWordChar(content[end]))) continue;
-			const place = { from: offset + 1 + at, to: offset + 1 + end };
-			if (!doc.rangeHasMark(place.from, place.to, mark)) places.push(place);
+		for (const { 0: found, index } of line.textContent.matchAll(mention)) {
+			const from = offset + 1 + index;
+			places.push({ from, to: from + found.length });
 		}
 	});
 	return places;
+};
+
+/** Mentions of some text that aren't linked yet. */
+export const findPlain = (doc: Node, text: string, loose = false) =>
+	findText(doc, text, loose).filter(({ from, to }) => !doc.rangeHasMark(from, to, mark));
+
+export const overlaps = (a: Place, b: Place) => a.from < b.to && a.to > b.from;
+
+/** Settle overlapping matches in favour of the longest. */
+export const longestOf = <T extends Place>(matches: T[]) => {
+	const kept: T[] = [];
+	for (const match of [...matches].sort((a, b) => b.to - b.from - (a.to - a.from))) {
+		if (!kept.some((other) => overlaps(match, other))) kept.push(match);
+	}
+	return kept;
 };
 
 /** The word or phrase a tap or selection points at, if it can be linked. */
@@ -86,25 +108,30 @@ export const nextId = (wordiables: Wordiable[]) => {
 	return id;
 };
 
-/** Earlier values worth looking for: the whole phrase, and any name inside it. */
+const wordsIn = (text: string): string[] => text.match(/[\p{L}\p{N}](?:\S*[\p{L}\p{N}])?/gu) ?? [];
+
+/** "Acme" and "IBM" are worth looking for on their own. "The" and "of" aren't. */
+const isName = (word: string) =>
+	/^\p{Lu}[\p{L}\p{N}]{3}/u.test(word) || /^(?=.*\p{Lu})[\p{Lu}\p{N}]{2,}$/u.test(word);
+
+/** Earlier values worth looking for: the whole phrase, and any name in it that the new one drops. */
 export const remember = (was: string[], old: string, text: string) => {
-	const names = old.split(/\s+/).filter((word) => /^\p{Lu}[\p{L}\p{N}]{3,}/u.test(word));
 	const now = text.toLowerCase();
-	return [...new Set([...was, old, ...names])].filter(
-		(value) => !now.includes(value.toLowerCase())
-	);
+	const kept = wordsIn(now);
+	const dropped = wordsIn(old).filter((word) => isName(word) && !kept.includes(word.toLowerCase()));
+	return [...new Set([...was, old, ...dropped])].filter((value) => value.toLowerCase() !== now);
 };
 
 /** Mentions of an earlier value that a swap left behind. */
 export const leftoversIn = (doc: Node, wordiables: Wordiable[]): Leftover[] => {
-	const leftovers: Leftover[] = [];
-	for (const wordiable of wordiables) {
-		for (const value of wordiable.was) {
-			for (const place of findPlain(doc, value, true)) {
-				if (leftovers.some(({ from, to }) => place.from < to && place.to > from)) continue;
-				leftovers.push({ ...place, text: doc.textBetween(place.from, place.to), wordiable });
-			}
-		}
-	}
-	return leftovers.sort((a, b) => a.from - b.from);
+	const mentions = wordiables.flatMap((wordiable) =>
+		wordiable.was.flatMap((value) =>
+			findPlain(doc, value, true).map((place) => ({
+				...place,
+				text: doc.textBetween(place.from, place.to),
+				wordiable
+			}))
+		)
+	);
+	return longestOf(mentions).sort((a, b) => a.from - b.from);
 };

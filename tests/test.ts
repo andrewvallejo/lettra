@@ -7,14 +7,19 @@ const longLetter = ['Dear OmniBark,', ...Array(20).fill(paragraph), 'Thank you, 
 
 const editorIn = (page: Page) => page.getByRole('textbox', { name: 'Cover letter' });
 
-const pasteLetter = async (page: Page, letter: string) => {
-	await page.goto('/');
-	await page.getByRole('button', { name: 'Paste letter' }).waitFor();
-	await editorIn(page).evaluate((editor, text) => {
+const paste = (page: Page, text: string) =>
+	editorIn(page).evaluate(async (editor, text) => {
+		// The editor hears about a moved cursor a few milliseconds after the key press
+		await new Promise((done) => setTimeout(done, 50));
 		const clipboardData = new DataTransfer();
 		clipboardData.setData('text/plain', text);
 		editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }));
-	}, letter);
+	}, text);
+
+const pasteLetter = async (page: Page, letter: string) => {
+	await page.goto('/');
+	await page.getByRole('button', { name: 'Paste letter' }).waitFor();
+	await paste(page, letter);
 };
 
 const linkFirst = async (page: Page, word: string) => {
@@ -87,3 +92,72 @@ test('the letter is still there after a reload', async ({ page }) => {
 	await page.reload();
 	await expect(page.locator('.wordiable')).toHaveText(['OmniBark', 'OmniBark']);
 });
+
+/** Link a selected phrase, optionally renaming it, and go back to the letter. */
+const linkPhrase = async (page: Page, phrase: string, line = 0, name = '') => {
+	await editorIn(page).focus();
+	await page
+		.locator('.letter p')
+		.nth(line)
+		.evaluate((element, text) => {
+			const node = [...element.childNodes].find((child) => child.textContent?.includes(text))!;
+			const start = node.textContent!.indexOf(text);
+			getSelection()!.setBaseAndExtent(node, start, node, start + text.length);
+		}, phrase);
+	await page.getByRole('button', { name: `Link ${phrase} in` }).click();
+	await page.keyboard.type(name);
+	await page.keyboard.press('Enter');
+	await expect(editorIn(page)).toBeFocused();
+};
+
+test('a linked word that gets split or merged goes back to plain text', async ({ page }) => {
+	const words = page.locator('.wordiable');
+
+	await pasteLetter(page, 'Dear Acme');
+	await linkPhrase(page, 'Acme');
+	await page.keyboard.press('ArrowLeft');
+	await page.keyboard.press('ArrowLeft');
+	await paste(page, 'XYZ');
+	await expect(editorIn(page)).toHaveText('Dear AcXYZme');
+	await expect(words).toHaveCount(0);
+
+	await page.evaluate(() => localStorage.clear());
+	await pasteLetter(page, 'Acme\nAcme');
+	await linkPhrase(page, 'Acme');
+	await expect(words).toHaveCount(2);
+	await page.keyboard.press('Delete');
+	await expect(editorIn(page)).toHaveText('AcmeAcme');
+	await expect(words).toHaveCount(0);
+});
+
+test('text that fits two linked words joins the longer one', async ({ page }) => {
+	const words = page.locator('.wordiable');
+	const linked = ['Acme Labs', 'Labs', 'Acme Labs'];
+
+	await pasteLetter(page, 'Acme Labs\nLabs');
+	await linkPhrase(page, 'Acme Labs');
+	await linkPhrase(page, 'Labs', 1);
+	await paste(page, '\nAcme Labs.');
+	await expect(words).toHaveText(linked);
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(words).toHaveText(linked.slice(0, 2));
+	await page.keyboard.press('ControlOrMeta+Shift+z');
+	await expect(words).toHaveText(linked);
+});
+
+for (const { old, now, rest, left } of [
+	{ old: 'Axis', now: 'Nova', rest: 'İ axis!', left: ['axis'] },
+	{ old: 'Meta', now: 'Nova', rest: 'I tidy metadata.', left: [] },
+	{ old: 'IT', now: 'Design', rest: 'I like it.', left: [] },
+	{ old: 'doctor', now: 'nurse', rest: 'Two doctors.', left: ['doctor'] },
+	{ old: 'Acme', now: 'Acme Labs', rest: 'I use acme daily.', left: ['acme'] },
+	{ old: 'IBM Research', now: 'Nova', rest: 'I like IBM.', left: ['IBM'] },
+	{ old: 'Acme Labs', now: 'Acme Studio', rest: 'Acme has good labs.', left: ['labs'] }
+]) {
+	test(`${old} to ${now} finds ${left[0] ?? 'nothing'} in "${rest}"`, async ({ page }) => {
+		await pasteLetter(page, `Dear ${old},\n${rest}`);
+		await linkPhrase(page, old, 0, now);
+		await expect(editorIn(page)).toContainText(`Dear ${now},`);
+		await expect(page.locator('.letter .leftover')).toHaveText(left);
+	});
+}
