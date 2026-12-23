@@ -83,3 +83,13 @@ test('a key pressed as the instructions finish clears the editor', async ({ page
 	await page.waitForTimeout(250);
 	await expect(editor).toHaveValue('');
 });
+
+test('the editor stays below the header on narrow screens', async ({ page }) => {
+	await page.goto('/');
+	for (const width of [375, 640, 749, 800]) {
+		await page.setViewportSize({ width, height: 844 });
+		const header = await page.getByRole('banner').boundingBox();
+		const editor = await page.locator('.editor').boundingBox();
+		expect(editor!.y).toBeGreaterThanOrEqual(header!.y + header!.height);
+	}
+});

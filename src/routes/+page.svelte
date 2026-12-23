@@ -25,5 +25,10 @@
 		width: 100%;
 		height: 100%;
 		overflow: hidden;
+
+		@media (max-width: 800px) {
+			top: 2.75rem;
+			height: calc(100% - 2.75rem);
+		}
 	}
 </style>
