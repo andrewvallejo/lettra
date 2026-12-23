@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { cubicIn, cubicOut } from 'svelte/easing';
+	import { untrack } from 'svelte';
+	import { cubicOut } from 'svelte/easing';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { draw, fade } from 'svelte/transition';
 	import type { LetterEditor } from '$lib/letter/editor.svelte';
@@ -25,8 +26,8 @@
 
 	let { editor, pen, isWide, note, rule }: Props = $props();
 
-	const ink = $derived(inkOf(editor.swap?.id ?? 0));
-	const isDrawn = $derived(!!editor.swap && pen.inView.includes(true));
+	/** The word being written, while a copy of it is on screen. */
+	const drawn = $derived(editor.swap && pen.inView.includes(true) ? editor.swap.id : -1);
 	const lines = $derived(pen.copies.map((boxes) => (isWide ? boxes.at(-1)! : boxes[0])));
 	const seen = $derived(lines.filter((_, index) => pen.inView[index]));
 
@@ -34,8 +35,8 @@
 	// Everything past the edges is already there when it scrolls into view.
 	let opened = $state({ top: 0, bottom: 0 });
 	$effect.pre(() => {
-		if (isDrawn) return;
-		opened = pen.view;
+		void drawn;
+		opened = untrack(() => pen.view);
 	});
 
 	const trunk = $derived.by(() => {
@@ -57,10 +58,18 @@
 		prefersReducedMotion.current
 			? fade(node, { duration: 120 })
 			: draw(node, { delay, duration, easing: cubicOut });
-	const penOut = (node: SVGPathElement, { duration = 180 } = {}) =>
-		prefersReducedMotion.current
-			? fade(node, { duration: 120 })
-			: draw(node, { duration, easing: cubicIn });
+	/** The line lifts from the input first, so it ends up in the words. */
+	const penOut = (node: SVGPathElement, { delay = 0, duration = 120 } = {}) => {
+		if (prefersReducedMotion.current) return fade(node, { duration: 120 });
+		const length = node.getTotalLength();
+		return {
+			delay,
+			duration,
+			easing: cubicOut,
+			css: (_: number, gone: number) =>
+				`stroke-dasharray: ${length} ${length + 4}; stroke-dashoffset: ${-gone * length}`
+		};
+	};
 </script>
 
 <svg aria-hidden="true">
@@ -76,37 +85,43 @@
 				<path d={loopAround(box)} in:penIn={{ duration: 240 }} />
 			{/each}
 			{#if !isWide}
-				<text x={pen.size.width - 15} y={boxes[0].bottom - 2}>?</text>
+				<text x={pen.size.width - 17} y={boxes[0].bottom - 2}>?</text>
 			{/if}
 		</g>
 	{/each}
 
-	{#if isDrawn}
-		<g style:--ink={ink}>
-			{#if isWide}
-				{#if arrow}
-					<path d={arrow.line} in:penIn|global out:penOut|global />
-					<path d={arrow.head} in:penIn|global={{ delay: 220, duration: 80 }} out:penOut|global />
+	{#key drawn}
+		{#if drawn >= 0}
+			<g style:--ink={inkOf(drawn)}>
+				{#if isWide}
+					{#if arrow}
+						<path d={arrow.line} in:penIn|global out:penOut|global={{ duration: 180 }} />
+						<path
+							d={arrow.head}
+							in:penIn|global={{ delay: 220, duration: 80 }}
+							out:penOut|global={{ delay: 120, duration: 60 }}
+						/>
+					{/if}
+					<path class="branch" d={span} in:penIn|global={{ delay: 80 }} out:penOut|global />
+				{:else if trunk}
+					<path d={trunk.below} out:fade|global={{ duration: 0 }} />
+					<path d={trunk.drawn} in:penIn|global out:penOut|global />
+					<path d={trunk.above} out:fade|global={{ duration: 0 }} />
 				{/if}
-				<path class="branch" d={span} in:penIn|global={{ delay: 80 }} out:penOut|global />
-			{:else if trunk}
-				<path d={trunk.below} out:fade|global={{ duration: 80 }} />
-				<path d={trunk.drawn} in:penIn|global out:penOut|global />
-				<path d={trunk.above} out:fade|global={{ duration: 80 }} />
-			{/if}
-			{#each lines as box}
-				{#if !isWide || box !== pen.anchor}
-					{@const order = Math.max(seen.length - 1 - seen.indexOf(box), 0)}
-					<path
-						class="branch"
-						d={isWide ? branchFromRight(rule, box) : branchFromLeft(TRUNK, box)}
-						in:penIn|global={{ delay: 60 + Math.min(order * 30, 240) }}
-						out:penOut|global
-					/>
-				{/if}
-			{/each}
-		</g>
-	{/if}
+				{#each lines as box}
+					{#if !isWide || box !== pen.anchor}
+						{@const order = Math.max(seen.length - 1 - seen.indexOf(box), 0)}
+						<path
+							class="branch"
+							d={isWide ? branchFromRight(rule, box) : branchFromLeft(TRUNK, box)}
+							in:penIn|global={{ delay: 60 + Math.min(order * 30, 240) }}
+							out:penOut|global={{ delay: 60 }}
+						/>
+					{/if}
+				{/each}
+			</g>
+		{/if}
+	{/key}
 </svg>
 
 <style>

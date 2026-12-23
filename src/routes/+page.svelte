@@ -139,6 +139,7 @@
 			padding-bottom: 3px;
 			background: linear-gradient(var(--ink) 0 0) 0 100% / 100% 1.5px no-repeat;
 			color: var(--ink);
+			white-space: pre-wrap;
 			-webkit-box-decoration-break: clone;
 			box-decoration-break: clone;
 			cursor: pointer;

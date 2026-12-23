@@ -84,7 +84,7 @@
 
 {#snippet words()}
 	{#each listed as { id, text, places } (id)}
-		<button class="word" style:--ink={inkOf(id)} onclick={() => editor.open(id)}>
+		<button type="button" class="word" style:--ink={inkOf(id)} onclick={() => editor.open(id)}>
 			<span class="square"></span>
 			<span class="name">{text}</span>
 			<small>×{places.length}</small>
@@ -325,6 +325,7 @@
 		min-width: 0;
 		overflow-x: auto;
 		scrollbar-width: none;
+		mask-image: linear-gradient(to left, transparent, #000 1.25rem);
 	}
 
 	.word {
@@ -571,15 +572,14 @@
 			animation: rise 200ms var(--ease);
 		}
 
-		.dock:not(.wide) .row {
+		.dock:not(.wide) .row:not(.bar) {
 			animation: rise 160ms var(--ease);
 		}
 	}
 
 	@keyframes rise {
 		from {
-			opacity: 0;
-			transform: translateY(6px);
+			transform: translateY(8px);
 		}
 	}
 </style>
