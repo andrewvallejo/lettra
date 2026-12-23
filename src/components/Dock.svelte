@@ -343,6 +343,7 @@
 		gap: 1.125rem;
 		min-width: 0;
 		overflow-x: auto;
+		padding-right: 1.25rem;
 		scrollbar-width: none;
 		mask-image: linear-gradient(to left, transparent, #000 1.25rem);
 	}
@@ -381,7 +382,6 @@
 		flex: none;
 		align-items: center;
 		gap: 0.5rem;
-		max-width: 100%;
 
 		span {
 			overflow: hidden;
@@ -400,6 +400,12 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+
+	/* The whole bar is free for the word on offer */
+	.link.solid {
+		max-width: 100%;
+		padding: 0 0.75rem;
 	}
 
 	.outlined {
