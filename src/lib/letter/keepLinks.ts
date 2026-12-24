@@ -1,7 +1,14 @@
 import { isHistoryTransaction } from 'prosemirror-history';
 import { Plugin, type Transaction } from 'prosemirror-state';
 import { schema } from './letter';
-import { findText, longestOf, overlaps, wordiablesIn, type Place } from './wordiables';
+import {
+	findText,
+	lettersBeside,
+	longestOf,
+	overlaps,
+	wordiablesIn,
+	type Place
+} from './wordiables';
 
 const changedPlaces = (transactions: readonly Transaction[]) => {
 	let places: Place[] = [];
@@ -33,9 +40,12 @@ export const keepLinks = () =>
 				const isSame = ({ from, to }: Place) => doc.textBetween(from, to) === text;
 				// Deleting the space in "Acme team" leaves a copy inside another word. Letters typed
 				// against a copy don't count, since they may be the start of the next word.
-				const isJoined = ({ from, to }: Place) =>
-					changed.some((change) => change.from === from || change.to === to) &&
-					!findText(doc, doc.textBetween(from, to)).some((whole) => whole.from === from);
+				const isJoined = (place: Place) => {
+					const { before, after } = lettersBeside(doc, place);
+					return changed.some(
+						({ from, to }) => (before && from === place.from) || (after && to === place.to)
+					);
+				};
 
 				// A copy edited by hand goes back to plain text instead of drifting from the rest. A word's
 				// only copy can take on a new value, as long as it's still in one piece.

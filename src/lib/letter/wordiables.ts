@@ -63,6 +63,16 @@ export const findText = (doc: Node, text: string, loose = false): Place[] => {
 export const findPlain = (doc: Node, text: string, loose = false) =>
 	findText(doc, text, loose).filter(({ from, to }) => !doc.rangeHasMark(from, to, mark));
 
+/** Whether there's a letter right before a place, and right after it. */
+export const lettersBeside = (doc: Node, { from, to }: Place) => {
+	const { parent, parentOffset } = doc.resolve(from);
+	const line = parent.textContent;
+	return {
+		before: new RegExp(`${LETTER}$`, 'u').test(line.slice(0, parentOffset)),
+		after: new RegExp(`^${LETTER}`, 'u').test(line.slice(parentOffset + to - from))
+	};
+};
+
 export const overlaps = (a: Place, b: Place) => a.from < b.to && a.to > b.from;
 
 /** Settle overlapping matches in favour of the longest. */
