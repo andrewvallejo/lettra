@@ -9,9 +9,13 @@
 
 	let notice = $state('');
 	let noticeTimer: ReturnType<typeof setTimeout>;
+	let isUnreadableShown = $state(false);
+	let unreadableField = $state<HTMLTextAreaElement>();
 
 	const others = $derived(editor.wordiables.filter(({ id }) => id !== editor.swap?.id));
 	const leftover = $derived(editor.leftovers[0]);
+
+	$effect(() => unreadableField?.select());
 
 	const say = (text: string) => {
 		notice = text;
@@ -37,13 +41,15 @@
 			await navigator.clipboard.writeText(text);
 			say('Copied');
 		} catch {
-			say("Couldn't copy. Select the letter instead");
+			say("Couldn't copy. Select the text instead");
+			// The letter is already on the page to select, but one that wouldn't open isn't
+			isUnreadableShown = text === editor.unreadable;
 		}
 	};
 
 	// Pressing a button here must not close the keyboard
 	const keepFocus = (event: MouseEvent) => {
-		if (event.target !== editor.input) event.preventDefault();
+		if (!(event.target as Element).matches('input, textarea')) event.preventDefault();
 	};
 
 	const handleKeyDown = (event: KeyboardEvent) => {
@@ -112,6 +118,13 @@
 				<button class="solid" onclick={() => copy(editor.unreadable)}>Copy text</button>
 				<button class="quiet" onclick={() => editor.discardUnreadable()}>Discard</button>
 			</div>
+			{#if isUnreadableShown}
+				<textarea
+					readonly
+					value={editor.unreadable}
+					aria-label="Your last letter"
+					bind:this={unreadableField}></textarea>
+			{/if}
 		{/if}
 		{#if editor.isBlank}
 			<div class="row">
@@ -173,6 +186,21 @@
 </div>
 
 <style>
+	textarea {
+		display: block;
+		width: calc(100% - 2.5rem);
+		height: 8rem;
+		margin: 0.5rem 1.25rem;
+		border: 1px solid currentColor;
+		border-radius: 0;
+		background: none;
+		padding: 0.5rem;
+		color: inherit;
+		font: inherit;
+		font-size: 1rem;
+		resize: none;
+	}
+
 	.dock {
 		position: relative;
 		flex: none;

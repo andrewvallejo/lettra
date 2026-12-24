@@ -134,6 +134,22 @@ test("a letter that won't open is kept until it's discarded", async ({ page }) =
 	await expect(page.getByRole('button', { name: 'Copy text' })).toHaveCount(0);
 });
 
+test("a letter that won't open can be copied by hand", async ({ page }) => {
+	await page.addInitScript(() => {
+		navigator.clipboard.writeText = () => Promise.reject(new Error('Not allowed'));
+		localStorage.setItem(
+			'lettra:unreadable',
+			JSON.stringify({ content: [{ content: [{ text: 'My only copy' }] }] })
+		);
+	});
+	await page.goto('/');
+	await page.getByRole('button', { name: 'Copy text' }).tap();
+	const field = page.getByRole('textbox', { name: 'Your last letter' });
+	await expect(field).toHaveValue('My only copy');
+	await expect(field).toBeFocused();
+	expect(await page.evaluate(() => getSelection()?.toString())).toBe('My only copy');
+});
+
 test("a letter that won't open is safe when storage is full", async ({ page }) => {
 	const saved = () => page.evaluate(() => localStorage.getItem('lettra:letter'));
 
