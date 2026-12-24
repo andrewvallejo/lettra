@@ -1,8 +1,8 @@
 import type { Node } from 'prosemirror-model';
-import { schema } from './letter';
+import { isBlank, schema } from './letter';
 
 const LETTER = 'lettra:letter';
-const UNREADABLE = 'lettra:unreadable';
+const SET_ASIDE = 'lettra:unreadable';
 
 // Private browsing can refuse storage. The letter still works until the tab closes.
 const quietly = <T>(use: () => T) => {
@@ -14,10 +14,10 @@ const quietly = <T>(use: () => T) => {
 };
 
 /**
- * Whether saving may replace what's stored. Not until that was opened here, or moved aside. Storage
- * can be full, or refuse to be read, and then there's still a letter in it.
+ * What this tab last opened or saved. Anything else that turns up in storage is a letter this tab
+ * hasn't seen: one that wouldn't open, one that couldn't be read, or one from another tab.
  */
-let canReplace = false;
+let known: string | null | undefined;
 
 /** The letters on offer in the dock, so Discard removes those and nothing saved since. */
 let offered: string[] = [];
@@ -28,22 +28,40 @@ const parse = (saved: string) => {
 	return doc;
 };
 
-/** Move the stored letter somewhere the next edit can't overwrite it. Throws if that fails. */
+const opens = (saved: string) => !!quietly(() => parse(saved));
+
+const lettersIn = (saved: string | null) => saved?.split('\n').filter((letter) => letter) ?? [];
+
+/** Move the stored letter somewhere the next save can't overwrite it. Throws if that fails. */
 const setAside = () => {
 	const saved = localStorage.getItem(LETTER);
-	if (saved) {
-		const earlier = localStorage.getItem(UNREADABLE);
-		localStorage.setItem(UNREADABLE, earlier ? `${earlier}\n${saved}` : saved);
-		localStorage.removeItem(LETTER);
+	const doc = saved && quietly(() => parse(saved));
+	if (saved && !(doc && isBlank(doc))) {
+		const earlier = localStorage.getItem(SET_ASIDE);
+		localStorage.setItem(SET_ASIDE, earlier ? `${earlier}\n${saved}` : saved);
 	}
-	canReplace = true;
+	localStorage.removeItem(LETTER);
+	known = null;
+};
+
+/** Drop some of the letters that were set aside, and keep the rest. */
+const forget = (letters: string[]) => {
+	const rest = lettersIn(localStorage.getItem(SET_ASIDE)).filter((it) => !letters.includes(it));
+	if (rest.length) localStorage.setItem(SET_ASIDE, rest.join('\n'));
+	else localStorage.removeItem(SET_ASIDE);
 };
 
 /** Save the letter, and say whether it worked. */
 export const saveLetter = (doc: Node) =>
 	!!quietly(() => {
-		if (!canReplace) setAside();
-		localStorage.setItem(LETTER, JSON.stringify(doc.toJSON()));
+		const letter = JSON.stringify(doc.toJSON());
+		const last = known;
+		const isExpected = localStorage.getItem(LETTER) === last;
+		if (!isExpected) setAside();
+		localStorage.setItem(LETTER, letter);
+		known = letter;
+		// The other tab set this tab's last save aside too, and that's out of date now
+		if (!isExpected && last) forget([last]);
 		return true;
 	});
 
@@ -52,27 +70,25 @@ export const loadLetter = () => {
 	if (saved === undefined) return;
 	try {
 		const doc = saved ? parse(saved) : undefined;
-		canReplace = true;
+		known = saved;
 		return doc;
 	} catch {
 		quietly(setAside);
 	}
 };
 
-/** The stored letter, if it won't open and couldn't be moved aside. */
+/** The stored letter, if it won't open and couldn't be set aside. */
 const readStuck = () => {
-	const saved = canReplace ? null : localStorage.getItem(LETTER);
-	return saved && !quietly(() => parse(saved)) ? saved : null;
+	const saved = localStorage.getItem(LETTER);
+	return saved && saved !== known && !opens(saved) ? saved : null;
 };
-
-const lettersIn = (saved: string | null) => saved?.split('\n').filter((letter) => letter) ?? [];
 
 type SavedLine = { content?: { text?: string }[] };
 
-/** The words of any letters that wouldn't open, or whatever was saved if even those can't be read. */
-export const loadUnreadable = () => {
+/** The words of the letters that were set aside, or whatever was saved if even those can't be read. */
+export const loadSetAside = () => {
 	quietly(() => {
-		offered = [localStorage.getItem(UNREADABLE), readStuck()].flatMap(lettersIn);
+		offered = [localStorage.getItem(SET_ASIDE), readStuck()].flatMap(lettersIn);
 	});
 	const letters = offered.map((letter) => {
 		const text = quietly(() =>
@@ -82,15 +98,12 @@ export const loadUnreadable = () => {
 		);
 		return text?.trim() ? text : letter;
 	});
-	return letters.join('\n\n');
+	return { text: letters.join('\n\n'), opens: offered.every(opens) };
 };
 
-export const discardUnreadable = () =>
+export const discardSetAside = () =>
 	quietly(() => {
-		const isOffered = (letter: string) => offered.includes(letter);
 		const stuck = lettersIn(readStuck());
-		if (stuck.length && stuck.every(isOffered)) localStorage.removeItem(LETTER);
-		const newer = lettersIn(localStorage.getItem(UNREADABLE)).filter((it) => !isOffered(it));
-		if (newer.length) localStorage.setItem(UNREADABLE, newer.join('\n'));
-		else localStorage.removeItem(UNREADABLE);
+		if (stuck.length && stuck.every((it) => offered.includes(it))) localStorage.removeItem(LETTER);
+		forget(offered);
 	});

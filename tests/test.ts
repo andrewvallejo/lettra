@@ -144,7 +144,7 @@ test("a letter that won't open can be copied by hand", async ({ page }) => {
 	});
 	await page.goto('/');
 	await page.getByRole('button', { name: 'Copy text' }).tap();
-	const field = page.getByRole('textbox', { name: 'Your last letter' });
+	const field = page.getByRole('textbox', { name: 'The other letter' });
 	await expect(field).toHaveValue('My only copy');
 	await expect(field).toBeFocused();
 	expect(await page.evaluate(() => getSelection()?.toString())).toBe('My only copy');
@@ -251,6 +251,16 @@ test("discarding in one tab keeps another tab's new letter", async ({ page, cont
 	await other.keyboard.type('Typed elsewhere');
 	expect(await saved()).toContain('New draft');
 	expect(await saved()).toContain('Typed elsewhere');
+	await expect(other.getByText("There's another saved letter")).toBeVisible();
+
+	// Each tab sets the other's letter aside, and drops its own old one
+	await page.bringToFront();
+	await editorIn(page).focus();
+	await page.keyboard.type('!');
+	const aside = await page.evaluate(() => localStorage.getItem('lettra:unreadable'));
+	expect(aside).toContain('Typed elsewhere');
+	expect(aside).not.toContain('New draft');
+	await expect.poll(saved).toContain('New draft!');
 });
 
 test('a linked word that gets split or merged goes back to plain text', async ({ page }) => {

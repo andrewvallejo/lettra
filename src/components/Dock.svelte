@@ -31,7 +31,7 @@
 	let written = $state<HTMLElement>();
 	let slipWidth = $state(0);
 	let windowWidth = $state(0);
-	let unreadableField = $state<HTMLTextAreaElement>();
+	let setAsideField = $state<HTMLTextAreaElement>();
 
 	const leftover = $derived(editor.leftovers[0]);
 	const listed = $derived(
@@ -70,7 +70,7 @@
 		note = { x: dock.offsetLeft - 6, y: noteTop + written.offsetTop + written.offsetHeight / 2 };
 	});
 
-	$effect(() => unreadableField?.select());
+	$effect(() => setAsideField?.select());
 
 	const explain = (text: string) => {
 		problem = text;
@@ -180,31 +180,35 @@
 	{#if problem}
 		<div class="row"><p role="status">{problem}</p></div>
 	{/if}
-	{#if editor.unreadable}
+	{#if editor.setAside.text}
 		<div class="row">
 			<p>
-				{#if editor.isUnreadableShown}
+				{#if editor.isSetAsideShown}
 					Couldn't copy it. Select it below instead.
 				{:else}
-					Your last letter wouldn't open{editor.isSaved ? '.' : ", so this one isn't saved yet."}
+					{editor.setAside.opens
+						? "There's another saved letter"
+						: "Your last letter wouldn't open"}{editor.isSaved
+						? '.'
+						: ", so this one isn't saved yet."}
 				{/if}
 			</p>
-			<button class="solid" onclick={() => editor.copy(editor.unreadable)}>
-				{editor.copied === editor.unreadable ? 'Copied ✓' : 'Copy text'}
+			<button class="solid" onclick={() => editor.copy(editor.setAside.text)}>
+				{editor.copied === editor.setAside.text ? 'Copied ✓' : 'Copy text'}
 			</button>
-			<button class="quiet" onclick={() => editor.discardUnreadable()}>Discard</button>
+			<button class="quiet" onclick={() => editor.discardSetAside()}>Discard</button>
 		</div>
-		{#if editor.isUnreadableShown}
+		{#if editor.isSetAsideShown}
 			<div class="row">
 				<textarea
-					bind:this={unreadableField}
+					bind:this={setAsideField}
 					readonly
-					value={editor.unreadable}
-					aria-label="Your last letter"></textarea>
+					value={editor.setAside.text}
+					aria-label="The other letter"></textarea>
 			</div>
 		{/if}
 	{/if}
-	{#if !editor.isSaved && !editor.isBlank && !editor.unreadable}
+	{#if !editor.isSaved && !editor.isBlank && !editor.setAside.text}
 		<div class="row">
 			<p role="status">This letter isn't saved. Copy it before you close this page.</p>
 		</div>
