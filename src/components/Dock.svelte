@@ -204,6 +204,11 @@
 			</div>
 		{/if}
 	{/if}
+	{#if !editor.isSaved && !editor.isBlank && !editor.unreadable}
+		<div class="row">
+			<p role="status">This letter isn't saved. Copy it before you close this page.</p>
+		</div>
+	{/if}
 	{#if editor.savedSwap}
 		{@const { id, text, places } = editor.savedSwap}
 		<div class="row" style:--ink={inkOf(id)}>
