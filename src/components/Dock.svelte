@@ -9,13 +9,13 @@
 
 	let notice = $state('');
 	let noticeTimer: ReturnType<typeof setTimeout>;
-	let isUnreadableShown = $state(false);
-	let unreadableField = $state<HTMLTextAreaElement>();
+	let isSetAsideShown = $state(false);
+	let setAsideField = $state<HTMLTextAreaElement>();
 
 	const others = $derived(editor.wordiables.filter(({ id }) => id !== editor.swap?.id));
 	const leftover = $derived(editor.leftovers[0]);
 
-	$effect(() => unreadableField?.select());
+	$effect(() => setAsideField?.select());
 
 	const say = (text: string) => {
 		notice = text;
@@ -42,8 +42,8 @@
 			say('Copied');
 		} catch {
 			say("Couldn't copy. Select the text instead");
-			// The letter is already on the page to select, but one that wouldn't open isn't
-			isUnreadableShown = text === editor.unreadable;
+			// The letter is already on the page to select, but one that was set aside isn't
+			isSetAsideShown = text === editor.setAside.text;
 		}
 	};
 
@@ -108,25 +108,29 @@
 			<button class="solid">Done</button>
 		</form>
 	{:else}
-		{#if editor.unreadable}
+		{#if editor.setAside.text}
 			<div class="row news">
 				<p>
 					<small>
-						Your last letter wouldn't open{editor.isSaved ? '.' : ", so this one isn't saved yet."}
+						{editor.setAside.opens
+							? "There's another saved letter"
+							: "Your last letter wouldn't open"}{editor.isSaved
+							? '.'
+							: ", so this one isn't saved yet."}
 					</small>
 				</p>
-				<button class="solid" onclick={() => copy(editor.unreadable)}>Copy text</button>
-				<button class="quiet" onclick={() => editor.discardUnreadable()}>Discard</button>
+				<button class="solid" onclick={() => copy(editor.setAside.text)}>Copy text</button>
+				<button class="quiet" onclick={() => editor.discardSetAside()}>Discard</button>
 			</div>
-			{#if isUnreadableShown}
+			{#if isSetAsideShown}
 				<textarea
 					readonly
-					value={editor.unreadable}
-					aria-label="Your last letter"
-					bind:this={unreadableField}></textarea>
+					value={editor.setAside.text}
+					aria-label="The other letter"
+					bind:this={setAsideField}></textarea>
 			{/if}
 		{/if}
-		{#if !editor.isSaved && !editor.isBlank && !editor.unreadable}
+		{#if !editor.isSaved && !editor.isBlank && !editor.setAside.text}
 			<div class="row news">
 				<p role="status">
 					<small>This letter isn't saved. Copy it before you close this page.</small>

@@ -6,7 +6,7 @@ import { Decoration, DecorationSet, EditorView } from 'prosemirror-view';
 import { flushSync } from 'svelte';
 import { keepLinks } from './keepLinks';
 import { inkOf, isBlank, schema, toSlice, toText } from './letter';
-import { discardUnreadable, loadLetter, loadUnreadable, saveLetter } from './storage';
+import { discardSetAside, loadLetter, loadSetAside, saveLetter } from './storage';
 import {
 	fill,
 	findPlain,
@@ -38,8 +38,8 @@ export class LetterEditor {
 	input = $state<HTMLInputElement>();
 	/** A rename that was saved by tapping away from it, until the letter changes again. */
 	savedSwap = $state.raw<{ text: string; places: number } | null>(null);
-	/** What's left of an earlier letter that wouldn't open. */
-	unreadable = $state('');
+	/** Letters this tab hasn't opened, because they wouldn't open or another tab saved them. */
+	setAside = $state.raw({ text: '', opens: true });
 	isSaved = $state(true);
 
 	wordiables = $derived(wordiablesIn(this.state.doc));
@@ -56,7 +56,7 @@ export class LetterEditor {
 	mount(parent: HTMLElement, scroller: HTMLElement) {
 		const doc = loadLetter();
 		if (doc) this.state = EditorState.create({ doc, plugins });
-		this.unreadable = loadUnreadable();
+		this.setAside = loadSetAside();
 		this.#scroller = scroller;
 		this.#view = new EditorView(
 			{ mount: parent },
@@ -191,11 +191,11 @@ export class LetterEditor {
 		undo(this.state, (tr) => this.#save(this.state.apply(tr)));
 	}
 
-	discardUnreadable() {
-		discardUnreadable();
+	discardSetAside() {
+		discardSetAside();
 		// It may have been taking up the room this letter needs
 		if (!this.isSaved) this.isSaved = saveLetter(this.state.doc);
-		this.unreadable = loadUnreadable();
+		this.setAside = loadSetAside();
 	}
 
 	focus() {
@@ -293,8 +293,8 @@ export class LetterEditor {
 		this.savedSwap = null;
 		this.#show(state);
 		this.isSaved = saveLetter(state.doc);
-		// Saving can turn up a letter that couldn't be read when the page opened
-		this.unreadable = loadUnreadable();
+		// Saving can turn up a letter from another tab, or one that couldn't be read before
+		this.setAside = loadSetAside();
 	}
 
 	#show(state: EditorState) {
