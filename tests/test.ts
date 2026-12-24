@@ -179,6 +179,24 @@ test("a letter that won't open is safe when storage is full", async ({ page }) =
 	await expect(editorIn(page)).toHaveText('Dear Dana');
 });
 
+test("the dock says so when the letter can't be saved", async ({ page }) => {
+	const warning = page.getByText("This letter isn't saved");
+
+	await pasteLetter(page, 'Dear Dana');
+	await expect(warning).toHaveCount(0);
+	await page.evaluate(() => {
+		const write = Storage.prototype.setItem;
+		Storage.prototype.setItem = () => {
+			Storage.prototype.setItem = write;
+			throw new Error('Full');
+		};
+	});
+	await paste(page, 'x');
+	await expect(warning).toBeVisible();
+	await paste(page, 'y');
+	await expect(warning).toHaveCount(0);
+});
+
 test("a letter that couldn't be read at first is kept", async ({ page }) => {
 	await pasteLetter(page, 'My only copy');
 	await page.addInitScript(() => {

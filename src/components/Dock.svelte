@@ -126,6 +126,13 @@
 					bind:this={unreadableField}></textarea>
 			{/if}
 		{/if}
+		{#if !editor.isSaved && !editor.isBlank && !editor.unreadable}
+			<div class="row news">
+				<p role="status">
+					<small>This letter isn't saved. Copy it before you close this page.</small>
+				</p>
+			</div>
+		{/if}
 		{#if editor.isBlank}
 			<div class="row">
 				<button class="solid" onclick={paste}>Paste letter</button>
