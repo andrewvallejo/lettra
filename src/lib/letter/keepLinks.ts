@@ -31,14 +31,20 @@ export const keepLinks = () =>
 			for (const { id, was, places } of wordiables) {
 				const { text, places: earlier } = before.get(id)!;
 				const isSame = ({ from, to }: Place) => doc.textBetween(from, to) === text;
+				// Deleting the space in "Acme team" leaves a copy inside another word. Letters typed
+				// against a copy don't count, since they may be the start of the next word.
+				const isJoined = ({ from, to }: Place) =>
+					changed.some((change) => change.from === from || change.to === to) &&
+					!findText(doc, doc.textBetween(from, to)).some((whole) => whole.from === from);
 
 				// A copy edited by hand goes back to plain text instead of drifting from the rest. A word's
 				// only copy can take on a new value, as long as it's still in one piece.
 				const isReworded = earlier.length === 1 && places.length === 1 && !isSame(places[0]);
-				if (isReworded) continue;
 				for (const place of places) {
-					if (!isSame(place)) tr.removeMark(place.from, place.to, mark);
+					if (isJoined(place) || (!isSame(place) && !isReworded))
+						tr.removeMark(place.from, place.to, mark);
 				}
+				if (isReworded) continue;
 
 				// A linked word typed or pasted again joins its group once it's finished
 				for (const place of findText(doc, text)) {

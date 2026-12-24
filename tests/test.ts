@@ -197,6 +197,16 @@ test('a linked word that gets split or merged goes back to plain text', async ({
 	await page.keyboard.press('Delete');
 	await expect(editorIn(page)).toHaveText('AcmeAcme');
 	await expect(words).toHaveCount(0);
+
+	await page.evaluate(() => localStorage.clear());
+	await pasteLetter(page, 'Acme team\nAcme');
+	await linkPhrase(page, 'Acme');
+	await expect(words).toHaveCount(2);
+	await page.keyboard.press('Delete');
+	await expect(editorIn(page)).toHaveText('AcmeteamAcme');
+	await expect(words).toHaveCount(1);
+	await page.keyboard.type(' ');
+	await expect(words).toHaveCount(2);
 });
 
 test('text that fits two linked words joins the longer one', async ({ page }) => {
