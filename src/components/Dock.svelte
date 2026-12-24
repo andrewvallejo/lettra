@@ -31,6 +31,7 @@
 	let written = $state<HTMLElement>();
 	let slipWidth = $state(0);
 	let windowWidth = $state(0);
+	let unreadableField = $state<HTMLTextAreaElement>();
 
 	const leftover = $derived(editor.leftovers[0]);
 	const listed = $derived(
@@ -59,6 +60,8 @@
 		if (!isWide || !editor.swap || !dock || !written) return;
 		note = { x: dock.offsetLeft - 6, y: noteTop + written.offsetTop + written.offsetHeight / 2 };
 	});
+
+	$effect(() => unreadableField?.select());
 
 	const explain = (text: string) => {
 		problem = text;
@@ -170,12 +173,27 @@
 	{/if}
 	{#if editor.unreadable}
 		<div class="row">
-			<p>Your last letter wouldn't open.</p>
+			<p>
+				{#if editor.isUnreadableShown}
+					Couldn't copy it. Select it below instead.
+				{:else}
+					Your last letter wouldn't open{editor.isSaved ? '.' : ", so this one isn't saved yet."}
+				{/if}
+			</p>
 			<button class="solid" onclick={() => editor.copy(editor.unreadable)}>
 				{editor.copied === editor.unreadable ? 'Copied ✓' : 'Copy text'}
 			</button>
 			<button class="quiet" onclick={() => editor.discardUnreadable()}>Discard</button>
 		</div>
+		{#if editor.isUnreadableShown}
+			<div class="row">
+				<textarea
+					bind:this={unreadableField}
+					readonly
+					value={editor.unreadable}
+					aria-label="Your last letter"></textarea>
+			</div>
+		{/if}
 	{/if}
 	{#if editor.savedSwap}
 		{@const { id, text, places } = editor.savedSwap}
@@ -492,6 +510,20 @@
 		}
 	}
 
+	textarea {
+		flex: 1;
+		min-width: 0;
+		height: 7rem;
+		border: 1px solid var(--hairline);
+		border-radius: 0;
+		background: var(--paper);
+		padding: 0.5rem;
+		color: var(--text);
+		font: inherit;
+		font-size: 1rem;
+		resize: none;
+	}
+
 	/* On a wide screen: the margin beside the letter */
 	.wide {
 		position: absolute;
@@ -502,7 +534,8 @@
 		pointer-events: none;
 
 		button,
-		input {
+		input,
+		textarea {
 			pointer-events: auto;
 		}
 

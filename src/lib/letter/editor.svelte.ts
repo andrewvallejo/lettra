@@ -42,6 +42,8 @@ export class LetterEditor {
 	copied = $state('');
 	/** What's left of an earlier letter that wouldn't open. */
 	unreadable = $state('');
+	/** Copying it was refused, so it's shown to be copied by hand. */
+	isUnreadableShown = $state(false);
 	isSaved = $state(true);
 
 	wordiables = $derived(wordiablesIn(this.state.doc));
@@ -205,7 +207,10 @@ export class LetterEditor {
 		try {
 			await navigator.clipboard.writeText(text);
 		} catch {
-			return this.#select();
+			// The letter is already on the page to select, but one that wouldn't open isn't
+			if (text !== this.unreadable) return this.#select();
+			this.isUnreadableShown = true;
+			return;
 		}
 		this.copied = text;
 		clearTimeout(this.#copiedTimer);
