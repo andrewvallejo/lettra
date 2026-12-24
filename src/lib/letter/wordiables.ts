@@ -6,7 +6,8 @@ export type Place = { from: number; to: number };
 
 export type Wordiable = { id: number; text: string; was: string[]; places: Place[] };
 
-export type Leftover = Place & { text: string; wordiable: Wordiable };
+/** `value` is the earlier value it mentions, which can be shorter than the text: "Box" in "Boxes". */
+export type Leftover = Place & { text: string; value: string; wordiable: Wordiable };
 
 const { wordiable: mark } = schema.marks;
 
@@ -31,6 +32,12 @@ const LETTER = '[\\p{L}\\p{M}\\p{N}]';
 
 const isShortName = (text: string) => text.length < 4 && /\p{Lu}/u.test(text);
 
+/** Plurals that change more than a final "s": "boxes" and "companies". */
+const withPlural = (text: string) => {
+	if (/[^aeiou]y$/i.test(text)) return `(?:${text}|${text.slice(0, -1)}ies)`;
+	return /(?:[osxz]|[cs]h)$/i.test(text) ? `${text}(?:es)?` : text;
+};
+
 /**
  * Every whole-word mention of some text. `loose` ignores case and allows a plural, so "doctors"
  * still mentions "Doctor". Short names keep their case, so "it" doesn't mention "IT".
@@ -39,7 +46,8 @@ export const findText = (doc: Node, text: string, loose = false): Place[] => {
 	const escaped = text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 	const end = loose ? `(?=s?(?!${LETTER}))` : `(?!${LETTER})`;
 	const flags = loose && !isShortName(text) ? 'giu' : 'gu';
-	const mention = new RegExp(`(?<!${LETTER})${escaped}${end}`, flags);
+	const word = loose ? withPlural(escaped) : escaped;
+	const mention = new RegExp(`(?<!${LETTER})${word}${end}`, flags);
 
 	const places: Place[] = [];
 	doc.forEach((line, offset) => {
@@ -110,9 +118,11 @@ export const nextId = (wordiables: Wordiable[]) => {
 
 const wordsIn = (text: string): string[] => text.match(/[\p{L}\p{N}](?:\S*[\p{L}\p{N}])?/gu) ?? [];
 
-/** "Acme" and "IBM" are worth looking for on their own. "The" and "of" aren't. */
+const smallWords = /^(an|and|at|by|co|dr|for|in|inc|ltd|mr|mrs|ms|new|of|on|or|st|the|to)$/i;
+
+/** "Acme", "Sam" and "IBM" are worth looking for on their own. "The" and "of" aren't. */
 const isName = (word: string) =>
-	/^\p{Lu}[\p{L}\p{N}]{3}/u.test(word) || /^(?=.*\p{Lu})[\p{Lu}\p{N}]{2,}$/u.test(word);
+	/^(\p{Lu}[\p{L}\p{N}]|\p{N}+\p{Lu})/u.test(word) && !smallWords.test(word);
 
 /** Earlier values worth looking for: the whole phrase, and any name in it that the new one drops. */
 export const remember = (was: string[], old: string, text: string) => {
@@ -129,6 +139,7 @@ export const leftoversIn = (doc: Node, wordiables: Wordiable[]): Leftover[] => {
 			findPlain(doc, value, true).map((place) => ({
 				...place,
 				text: doc.textBetween(place.from, place.to),
+				value,
 				wordiable
 			}))
 		)

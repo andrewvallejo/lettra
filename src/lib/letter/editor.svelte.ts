@@ -173,9 +173,9 @@ export class LetterEditor {
 		this.#save(this.state.apply(closeHistory(fill(this.state, [{ from, to }], wordiable))));
 	}
 
-	keepLeftover({ text, wordiable }: Leftover) {
-		const kept = text.toLowerCase();
-		const was = wordiable.was.filter((value) => value.toLowerCase() !== kept);
+	keepLeftover({ value, wordiable }: Leftover) {
+		const kept = value.toLowerCase();
+		const was = wordiable.was.filter((earlier) => earlier.toLowerCase() !== kept);
 		this.#save(this.state.apply(fill(this.state, wordiable.places, { ...wordiable, was })));
 	}
 

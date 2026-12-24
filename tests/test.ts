@@ -231,13 +231,20 @@ for (const { old, now, rest, left } of [
 	{ old: 'doctor', now: 'nurse', rest: 'Two doctors.', left: ['doctor'] },
 	{ old: 'Acme', now: 'Acme Labs', rest: 'I use acme daily.', left: ['acme'] },
 	{ old: 'IBM Research', now: 'Nova', rest: 'I like IBM.', left: ['IBM'] },
-	{ old: 'Acme Labs', now: 'Acme Studio', rest: 'Acme has good labs.', left: ['labs'] }
+	{ old: 'Acme Labs', now: 'Acme Studio', rest: 'Acme has good labs.', left: ['labs'] },
+	{ old: 'Sam Smith', now: 'Nova', rest: 'Thanks, Sam.', left: ['Sam'] },
+	{ old: 'The Gap', now: 'Nova', rest: 'The work is good.', left: [] },
+	{ old: 'Box', now: 'Nova', rest: 'I sold Boxes.', left: ['Boxes'] },
+	{ old: 'company', now: 'team', rest: 'Two companies.', left: ['companies'] }
 ]) {
 	test(`${old} to ${now} finds ${left[0] ?? 'nothing'} in "${rest}"`, async ({ page }) => {
 		await pasteLetter(page, `Dear ${old},\n${rest}`);
 		await linkPhrase(page, old, 0, now);
 		await expect(editorIn(page)).toContainText(`Dear ${now},`);
 		await expect(page.locator('.letter .leftover')).toHaveText(left);
+		if (!left.length) return;
+		await page.getByRole('button', { name: 'Keep' }).tap();
+		await expect(page.locator('.letter .leftover')).toHaveCount(0);
 	});
 }
 
