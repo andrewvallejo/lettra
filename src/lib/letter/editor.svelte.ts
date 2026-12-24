@@ -193,9 +193,9 @@ export class LetterEditor {
 
 	discardUnreadable() {
 		discardUnreadable();
-		this.unreadable = '';
 		// It may have been taking up the room this letter needs
-		this.isSaved = saveLetter(this.state.doc);
+		if (!this.isSaved) this.isSaved = saveLetter(this.state.doc);
+		this.unreadable = loadUnreadable();
 	}
 
 	focus() {
@@ -293,6 +293,8 @@ export class LetterEditor {
 		this.savedSwap = null;
 		this.#show(state);
 		this.isSaved = saveLetter(state.doc);
+		// Saving can turn up a letter that couldn't be read when the page opened
+		this.unreadable = loadUnreadable();
 	}
 
 	#show(state: EditorState) {

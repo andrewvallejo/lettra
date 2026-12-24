@@ -179,6 +179,62 @@ test("a letter that won't open is safe when storage is full", async ({ page }) =
 	await expect(editorIn(page)).toHaveText('Dear Dana');
 });
 
+test("a letter that couldn't be read at first is kept", async ({ page }) => {
+	await pasteLetter(page, 'My only copy');
+	await page.addInitScript(() => {
+		const read = Storage.prototype.getItem;
+		let isRefused = true;
+		Storage.prototype.getItem = function (key) {
+			if (key !== 'lettra:letter' || !isRefused) return read.call(this, key);
+			isRefused = false;
+			throw new Error('Not allowed');
+		};
+	});
+	await page.reload();
+	await page.getByRole('button', { name: 'Paste letter' }).waitFor();
+	await editorIn(page).tap();
+	await page.keyboard.type('x');
+	await expect(page.getByRole('button', { name: 'Copy text' })).toBeVisible();
+	expect(await page.evaluate(() => localStorage.getItem('lettra:unreadable'))).toContain(
+		'My only copy'
+	);
+});
+
+test("discarding in one tab keeps another tab's new letter", async ({ page, context }) => {
+	const saved = () => page.evaluate(() => JSON.stringify(localStorage));
+
+	await page.goto('/');
+	await page.evaluate(() => {
+		const content = [{ type: 'paragraph', content: [{ type: 'text', text: 'Old words' }] }];
+		localStorage.setItem('lettra:letter', JSON.stringify({ type: 'doc', content }));
+	});
+	// Neither tab has room to move the old letter when it opens
+	await context.addInitScript(() => {
+		const write = Storage.prototype.setItem;
+		Storage.prototype.setItem = function (key, value) {
+			if (!document.body?.dataset.hasRoom) throw new Error('Full');
+			write.call(this, key, value);
+		};
+	});
+	await page.reload();
+	const other = await context.newPage();
+	await other.goto('/');
+	await other.getByRole('button', { name: 'Discard' }).waitFor();
+	for (const tab of [page, other])
+		await tab.evaluate(() => (document.body.dataset.hasRoom = 'yes'));
+
+	await editorIn(page).tap();
+	await page.keyboard.type('New draft');
+	await other.getByRole('button', { name: 'Discard' }).tap();
+	expect(await saved()).toContain('New draft');
+	expect(await saved()).not.toContain('Old words');
+
+	await editorIn(other).tap();
+	await other.keyboard.type('Typed elsewhere');
+	expect(await saved()).toContain('New draft');
+	expect(await saved()).toContain('Typed elsewhere');
+});
+
 test('a linked word that gets split or merged goes back to plain text', async ({ page }) => {
 	const words = page.locator('.wordiable');
 
