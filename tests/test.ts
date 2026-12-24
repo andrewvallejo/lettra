@@ -134,6 +134,35 @@ test("a letter that won't open is kept until it's discarded", async ({ page }) =
 	await expect(page.getByRole('button', { name: 'Copy text' })).toHaveCount(0);
 });
 
+test("a letter that won't open is safe when storage is full", async ({ page }) => {
+	const saved = () => page.evaluate(() => localStorage.getItem('lettra:letter'));
+
+	await page.goto('/');
+	await page.evaluate(() => {
+		const text = 'My only copy. '.repeat(500);
+		const content = [{ type: 'paragraph', content: [{ type: 'text', text }] }];
+		localStorage.setItem('lettra:letter', JSON.stringify({ type: 'doc', content }));
+		for (let size = 2 ** 20, i = 0; size > 256; i++) {
+			try {
+				localStorage.setItem(`filler ${i}`, 'x'.repeat(size));
+			} catch {
+				size /= 2;
+			}
+		}
+	});
+	await page.reload();
+	await page.getByRole('button', { name: 'Paste letter' }).waitFor();
+	await editorIn(page).tap();
+	await page.keyboard.type('Dear Dana');
+	await expect(page.getByText("so this one isn't saved yet")).toBeVisible();
+	expect(await saved()).toContain('My only copy');
+
+	await page.getByRole('button', { name: 'Discard' }).tap();
+	expect(await saved()).not.toContain('My only copy');
+	await page.reload();
+	await expect(editorIn(page)).toHaveText('Dear Dana');
+});
+
 test('a linked word that gets split or merged goes back to plain text', async ({ page }) => {
 	const words = page.locator('.wordiable');
 

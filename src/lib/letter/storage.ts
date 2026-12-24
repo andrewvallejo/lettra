@@ -13,8 +13,18 @@ const quietly = <T>(use: () => T) => {
 	}
 };
 
-export const saveLetter = (doc: Node) =>
-	quietly(() => localStorage.setItem(LETTER, JSON.stringify(doc.toJSON())));
+/** A letter that wouldn't open and couldn't be moved either, because storage is full. */
+let stuck: string | undefined;
+
+/** Save the letter, and say whether it worked. Never over a letter that still has to be moved. */
+export const saveLetter = (doc: Node) => {
+	if (stuck && !setAside(stuck)) return false;
+	stuck = undefined;
+	return !!quietly(() => {
+		localStorage.setItem(LETTER, JSON.stringify(doc.toJSON()));
+		return true;
+	});
+};
 
 export const loadLetter = () => {
 	const saved = quietly(() => localStorage.getItem(LETTER));
@@ -24,7 +34,7 @@ export const loadLetter = () => {
 		doc.check();
 		return doc;
 	} catch {
-		setAside(saved);
+		if (!setAside(saved)) stuck = saved;
 	}
 };
 
@@ -34,13 +44,15 @@ const setAside = (saved: string) =>
 		const earlier = localStorage.getItem(UNREADABLE);
 		localStorage.setItem(UNREADABLE, earlier ? `${earlier}\n${saved}` : saved);
 		localStorage.removeItem(LETTER);
+		return true;
 	});
 
 type SavedLine = { content?: { text?: string }[] };
 
 /** The words of any letters that wouldn't open, or whatever was saved if even those can't be read. */
 export const loadUnreadable = () => {
-	const saved = quietly(() => localStorage.getItem(UNREADABLE));
+	const moved = quietly(() => localStorage.getItem(UNREADABLE));
+	const saved = [moved, stuck].filter((letter) => letter).join('\n');
 	if (!saved) return '';
 	const letters = saved.split('\n').map((letter) => {
 		const text = quietly(() =>
@@ -53,4 +65,9 @@ export const loadUnreadable = () => {
 	return letters.join('\n\n');
 };
 
-export const discardUnreadable = () => quietly(() => localStorage.removeItem(UNREADABLE));
+export const discardUnreadable = () =>
+	quietly(() => {
+		localStorage.removeItem(UNREADABLE);
+		if (stuck) localStorage.removeItem(LETTER);
+		stuck = undefined;
+	});

@@ -104,7 +104,11 @@
 	{:else}
 		{#if editor.unreadable}
 			<div class="row news">
-				<p><small>Your last letter wouldn't open.</small></p>
+				<p>
+					<small>
+						Your last letter wouldn't open{editor.isSaved ? '.' : ", so this one isn't saved yet."}
+					</small>
+				</p>
 				<button class="solid" onclick={() => copy(editor.unreadable)}>Copy text</button>
 				<button class="quiet" onclick={() => editor.discardUnreadable()}>Discard</button>
 			</div>

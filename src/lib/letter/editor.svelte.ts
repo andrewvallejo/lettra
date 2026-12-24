@@ -40,6 +40,7 @@ export class LetterEditor {
 	savedSwap = $state.raw<{ text: string; places: number } | null>(null);
 	/** What's left of an earlier letter that wouldn't open. */
 	unreadable = $state('');
+	isSaved = $state(true);
 
 	wordiables = $derived(wordiablesIn(this.state.doc));
 	leftovers = $derived(this.swap ? [] : leftoversIn(this.state.doc, this.wordiables));
@@ -193,6 +194,8 @@ export class LetterEditor {
 	discardUnreadable() {
 		discardUnreadable();
 		this.unreadable = '';
+		// It may have been taking up the room this letter needs
+		this.isSaved = saveLetter(this.state.doc);
 	}
 
 	focus() {
@@ -289,7 +292,7 @@ export class LetterEditor {
 		this.pick = null;
 		this.savedSwap = null;
 		this.#show(state);
-		saveLetter(state.doc);
+		this.isSaved = saveLetter(state.doc);
 	}
 
 	#show(state: EditorState) {
