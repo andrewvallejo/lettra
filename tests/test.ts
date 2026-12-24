@@ -196,8 +196,11 @@ test('tapping away from a half-typed name can be undone', async ({ page }) => {
 	await page.locator('.letter p').last().tap();
 	await expect(words).toHaveText(['No', 'No']);
 	await expect(page.getByText('Changed in 2 places')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Link Andrew' })).toBeVisible();
 	await page.getByRole('button', { name: 'Undo' }).tap();
 	await expect(words).toHaveText(['OmniBark', 'OmniBark']);
+	// The word tapped before has moved, so linking it now would overwrite something else
+	await expect(page.getByRole('button', { name: 'Link Andrew' })).toHaveCount(0);
 });
 
 test('a linked word opens on the first click after Done', async ({ page }) => {

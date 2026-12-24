@@ -285,6 +285,8 @@ export class LetterEditor {
 	}
 
 	#save(state: EditorState) {
+		// The word on offer is a position in the letter, and the letter has just changed
+		this.pick = null;
 		this.savedSwap = null;
 		this.#show(state);
 		saveLetter(state.doc);
