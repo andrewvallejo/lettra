@@ -25,7 +25,7 @@
 
 	let problem = $state('');
 	let problemTimer: ReturnType<typeof setTimeout>;
-	let listHeight = $state(0);
+	let wordsHeight = $state(0);
 	let notesHeight = $state(0);
 	let dock = $state<HTMLElement>();
 	let written = $state<HTMLElement>();
@@ -38,6 +38,15 @@
 		isWide ? editor.wordiables : editor.wordiables.filter(({ id }) => id !== editor.swap?.id)
 	);
 	const isOutOfView = $derived(pen.copies.length > 0 && !pen.inView.includes(true));
+
+	// The words scroll once they'd push the notes off the bottom of a short window
+	const listRoom = $derived(
+		Math.max(
+			pen.view.bottom - pen.view.top - HEADER - LIST - 2 * GAP - Math.max(notesHeight, 120),
+			72
+		)
+	);
+	const listHeight = $derived(Math.min(wordsHeight, listRoom));
 
 	// A note sits level with the line it's about, clear of the word list and the window's edges
 	const noteTop = $derived.by(() => {
@@ -239,15 +248,17 @@
 	onmousedown={keepFocus}
 >
 	{#if isWide}
-		<div class="list" bind:clientHeight={listHeight}>
-			{@render words()}
-			{#if !editor.isBlank && !editor.swap}
-				<p>
-					{editor.wordiables.length
-						? 'Click a linked word to change it everywhere.'
-						: 'Click a word that changes with each job.'}
-				</p>
-			{/if}
+		<div class="list" class:long={wordsHeight > listRoom} style:max-height="{listRoom}px">
+			<div bind:clientHeight={wordsHeight}>
+				{@render words()}
+				{#if !editor.isBlank && !editor.swap}
+					<p>
+						{editor.wordiables.length
+							? 'Click a linked word to change it everywhere.'
+							: 'Click a word that changes with each job.'}
+					</p>
+				{/if}
+			</div>
 		</div>
 		<div class="notes" style:top="{noteTop}px" bind:clientHeight={notesHeight}>
 			{#if editor.swap}
@@ -543,6 +554,14 @@
 			position: sticky;
 			top: calc(4rem + 1rem);
 			margin-top: 3.25rem;
+			overflow-y: auto;
+			scrollbar-width: none;
+
+			&.long {
+				padding-bottom: 1.25rem;
+				pointer-events: auto;
+				mask-image: linear-gradient(to top, transparent, #000 1.25rem);
+			}
 
 			p {
 				padding-top: 0.625rem;

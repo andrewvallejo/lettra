@@ -351,6 +351,17 @@ test('tapping away from a half-typed name can be undone', async ({ page }) => {
 	await expect(link).toHaveCount(0);
 });
 
+test('renaming stays in view on a short window with many linked words', async ({ page }) => {
+	const names = 'Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliet'.split(' ');
+
+	await page.setViewportSize({ width: 1024, height: 480 });
+	await pasteLetter(page, names.join('\n'));
+	for (const [line, name] of names.entries()) await linkPhrase(page, name, line);
+	await page.locator('.wordiable').first().click();
+	await expect(page.getByRole('button', { name: 'done' })).toBeInViewport({ ratio: 1 });
+	await expect(page.getByLabel('Replace Alpha')).toBeInViewport({ ratio: 1 });
+});
+
 test('a linked word opens on the first click after Done', async ({ page }) => {
 	await pasteLetter(page, 'Dear OmniBark,\nThank you, OmniBark.');
 	await linkPhrase(page, 'OmniBark');
